@@ -51,14 +51,19 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    body.employees = validEmployees.map((e) => e.id);
+    const employeeIds = validEmployees.map((employee) => Number(employee.id));
+    if (employeeIds.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
+      return handleHttpResponse(HttpResponse.failure(HttpMessages.employee.idsNotFound, {}));
+    }
+
+    body.employees = employeeIds;
 
     const duplicated = body.schedules.map((s) => s.date).filter((date, index, arr) => arr.indexOf(date) !== index);
 
     if (duplicated.length > 0) {
       return handleHttpResponse(
         HttpResponse.failure(
-          `No puedes enviar más de un horario para la misma fecha: ${[...new Set(duplicated)].join(", ")}`,
+          `No puedes enviar más de un horario para la misma fecha: ${Array.from(new Set(duplicated)).join(", ")}`,
           {},
         ),
       );

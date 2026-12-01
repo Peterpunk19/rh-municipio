@@ -13,8 +13,11 @@ import {
   SuspensionIncident,
 } from ".";
 import { IncidentTypes } from "@/common/constants/IncidentTypes";
+import type { ComponentType } from "react";
 
-export const INCIDENT_COMPONENTS = {
+export const INCIDENT_COMPONENTS: Partial<
+  Record<IncidentTypes, ComponentType<IncidentItemProps>>
+> = {
   [IncidentTypes.INCAPACIDAD]: IncapacityIncident,
   [IncidentTypes.JUSTIFICACION_ENTRADA]: EntryJustificationIncident,
   [IncidentTypes.JUSTIFICACION_SALIDA]: ExitJustificationIncident,

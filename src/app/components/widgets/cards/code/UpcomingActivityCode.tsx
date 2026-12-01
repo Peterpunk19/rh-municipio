@@ -5,13 +5,12 @@ const UpcomingActivityCode = () => {
         <>
             <CodeDialog>
                 {`
-import React from 'react';
-import { useTheme } from '@mui/material/styles';
 import { Stack, Typography, Avatar, Box, Card, CardContent } from '@mui/material';
 import { IconDatabase, IconMail, IconMapPin, IconPhone, IconScreenShare } from '@tabler/icons-react';
 import { useTheme } from '@mui/material/styles';
 import { useSelector } from '@/store/hooks';
 import { AppState } from '@/store/store';
+import type { JSX } from "react";
 
 type Props = {
   title?: string;

@@ -482,7 +482,7 @@ export const isSameDayAndMonth = (date1: Date | string, date2: Date | string) =>
   return d1.getUTCDate() === d2.getUTCDate() && d1.getUTCMonth() === d2.getUTCMonth();
 };
 
-function safeDateFromISO(date: string) {
+export function safeDateFromISO(date: string) {
   const [y, m, d] = date.split("-").map(Number);
   return new Date(y, m - 1, d, 12);
 }

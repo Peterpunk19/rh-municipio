@@ -7,6 +7,7 @@ import { ExpandLess, ExpandMore } from "@mui/icons-material";
 import DynamicArticle from "@/app/(protected)/help-center/admin/articles/(list)/DynamicArticle";
 import { generateUniqueKey } from "@/utils";
 import Button from "@mui/material/Button";
+import type { JSX } from "react";
 
 // Define interfaces
 interface ArticleChild {

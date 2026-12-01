@@ -1,7 +1,12 @@
-import { PrismaClient, EmployeeHiring, EmployeeAscriptions, Attendance, JobScheduleEmployee } from "@prisma/client";
+import { PrismaClient } from "@prisma/client";
+import type {
+  Prisma,
+  EmployeeHiring,
+  Attendance,
+  JobScheduleEmployee,
+} from "@prisma/client";
+import type { AttendanceTypeName, DailyContext } from "./rules";
 import {
-  AttendanceTypeName,
-  DailyContext,
   computeDiscountSummary,
   computeIncapacitySummary,
   computeDiasAPagar,
@@ -12,14 +17,16 @@ const prisma = new PrismaClient();
 export interface PayrollParams {
   startDate: Date;
   endDate: Date;
-  search: string | null | undefined;
-  page: number;
-  limit: number;
+  search?: string | null;
+  page?: number;
+  limit?: number;
 }
 
 export interface PayrollResult {
   employeeId: number;
   numberEmployee: string;
+  secretariaDisplayName: string;
+  direccionDisplayName: string;
   categoryDisplayName: string;
   employeeTypeDisplayName: string;
   fullname: string;
@@ -180,12 +187,22 @@ export async function calculatePayroll(params: PayrollParams) {
 
   const page = params.page ?? 1;
   const limit = params.limit ?? 20;
+  if (!Number.isSafeInteger(page) || page < 1) {
+    throw new Error("Número de página inválido");
+  }
+
+  if (!Number.isSafeInteger(limit) || limit < 1) {
+    throw new Error("Límite de registros inválido");
+  }
+
   const skip = (page - 1) * limit;
 
-  const whereClause: any = {};
+  const whereClause: Prisma.EmployeeWhereInput = {
+    active: true,
+  };
 
-  if (search && search.trim() !== "") {
-    const terms = search.split(" ").filter(Boolean);
+  if (search?.trim()) {
+    const terms = search.trim().split(/\s+/);
 
     whereClause.AND = terms.map((term) => ({
       OR: [
@@ -201,18 +218,13 @@ export async function calculatePayroll(params: PayrollParams) {
 
   // 🔥 TOTAL SIN PAGINAR
   const total = await prisma.employee.count({
-    where: {
-      active: true,
-      ...(whereClause.AND ? { AND: whereClause.AND } : {}),
-    },
+    where: whereClause,
   });
 
   // 🔥 CONSULTA PAGINADA
   const employees = await prisma.employee.findMany({
-    where: {
-      active: true,
-      ...(whereClause.AND ? { AND: whereClause.AND } : {}),
-    },
+    where: whereClause,
+    orderBy: { id: "asc" },
     include: {
       employee_ascriptions: {
         select: {
@@ -289,10 +301,10 @@ export async function calculatePayroll(params: PayrollParams) {
   const results: PayrollResult[] = [];
 
   for (const e of employees) {
-    const hiring = e.employee_hiring[0] as EmployeeHiring | undefined;
+    const hiring = e.employee_hiring[0];
     if (!hiring || !hiring.category_id || !hiring.employee_type_id) continue;
 
-    const ascription = e.employee_ascriptions[0] as EmployeeAscriptions | undefined;
+    const ascription = e.employee_ascriptions[0];
 
     const cet = cetRows.find(
       (row) =>
@@ -319,7 +331,7 @@ export async function calculatePayroll(params: PayrollParams) {
 
     const discountSummary = computeDiscountSummary(dailies, schedules, attendanceTypeName);
 
-    const incapacitySummary = computeIncapacitySummary(dailies, antiguedadYears);
+    const incapacitySummary = computeIncapacitySummary(dailies);
 
     const salarioAjustado = salarioBase * incapacitySummary.factorSalario;
     const diasAPagar = computeDiasAPagar(attendanceTypeName, discountSummary, diasPeriodo);
@@ -330,11 +342,10 @@ export async function calculatePayroll(params: PayrollParams) {
     results.push({
       employeeId: e.id,
       numberEmployee: e.number_employee,
-      secretariaDisplayName: ascription?.direccion?.secretaria?.display_name,
-      direccionDisplayName: ascription?.direccion?.display_name,
-      employeeTypeDisplayName: cet?.employee_type?.display_name,
-      employeeTypeDisplayName: cet?.employee_type?.display_name,
-      categoryDisplayName: cet?.category?.display_name,
+      secretariaDisplayName: ascription?.direccion?.secretaria?.display_name ?? "",
+      direccionDisplayName: ascription?.direccion?.display_name ?? "",
+      employeeTypeDisplayName: hiring.employee_type?.display_name ?? "",
+      categoryDisplayName: hiring.category?.display_name ?? "",
       fullname,
       attendanceType: attendanceTypeName,
       antiguedadYears,

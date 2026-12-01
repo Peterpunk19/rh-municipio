@@ -10,28 +10,31 @@ import CalendarHeader from "@/components/customComponents/CalendarHeader";
 import CalendarDaysHeader from "@/components/customComponents/CalendarDaysHeader";
 import CustomCheckbox from "@/app/components/forms/theme-elements/CustomCheckbox";
 
-const CustomCalendar = ({
-  onSave,
-  onCancel,
-  maxSelections = 20,
-  daysSelected = [],
-  onMonthVisibleChange,
-  clearOnMonthChange = false,
-  employeeId,
-  onDateClick,
-  initialMonth,
-  initialYear,
-  hideActions = false,
-  enableAttendanceToggle = true,
-  scheduleData,
-  onScheduleClick,
-}: ICustomCalendarProps) => {
+type CalendarWithEmployeeProps = ICustomCalendarProps & { numericEmployeeId: number };
+
+const CalendarWithEmployee = ({
+                                numericEmployeeId,
+                                onSave,
+                                onCancel,
+                                maxSelections = 20,
+                                daysSelected = [],
+                                onMonthVisibleChange,
+                                clearOnMonthChange = false,
+                                employeeId,
+                                onDateClick,
+                                initialMonth,
+                                initialYear,
+                                hideActions = false,
+                                enableAttendanceToggle = true,
+                                scheduleData,
+                                onScheduleClick,
+                              }: CalendarWithEmployeeProps) => {
   const [isDragging, setIsDragging] = useState(false);
   const dragActionRef = useRef<"select" | "deselect" | null>(null);
 
   const { today, days, monthCalendar, selectedDates, attendanceMap, monthYearDisplay, scheduleMap, actions } =
     useCustomCalendar({
-      employeeId,
+      employeeId: numericEmployeeId,
       maxSelections,
       daysSelected,
       initialMonth,
@@ -180,6 +183,24 @@ const CustomCalendar = ({
       )}
     </Box>
   );
+};
+
+const CustomCalendar = (props: ICustomCalendarProps) => {
+  const rawId = props.employeeId?.trim() ?? "";
+  const numericEmployeeId = Number(rawId);
+
+  if (!/^\d+$/.test(rawId) || !Number.isSafeInteger(numericEmployeeId) || numericEmployeeId <= 0) {
+    return (
+      <Box p={2}>
+        <Typography color="text.secondary">Selecciona un empleado válido para consultar el calendario.</Typography>
+        {!props.hideActions && props.onCancel && (
+          <Button onClick={props.onCancel} color="error" sx={{ mt: 1 }}>Cancelar</Button>
+        )}
+      </Box>
+    );
+  }
+
+  return <CalendarWithEmployee {...props} numericEmployeeId={numericEmployeeId} />;
 };
 
 export default CustomCalendar;

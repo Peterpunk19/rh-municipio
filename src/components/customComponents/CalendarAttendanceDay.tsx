@@ -5,7 +5,7 @@ import { Grid2 as Grid, Box, Typography } from "@mui/material";
 import { Temporal } from "@js-temporal/polyfill";
 import {IconClockUp, IconClockDown, IconClockCheck, IconMoon, IconSun} from "@tabler/icons-react";
 import { formatDate } from "@/utils/formatter";
-import { ICalendarDay, IAttendanceCalendar } from "@/components/types";
+import type { ICalendarDay, IAttendanceCalendar } from "@/components/types";
 
 interface Props {
   day: ICalendarDay;
@@ -15,6 +15,12 @@ interface Props {
   schedule?: { startHour: string; endHour: string };
   showSchedule: boolean;
   onIncidentClick: (id: number) => void;
+}
+
+// Acepta una incidencia individual, una lista o la ausencia de incidencias.
+function normalizeIncidents<T>(value: T | T[] | null | undefined): T[] {
+  if (value == null) return [];
+  return Array.isArray(value) ? value : [value];
 }
 
 const isNightSchedule = (start: string, end: string) => {
@@ -32,6 +38,7 @@ const CalendarAttendanceDay = React.memo(
     const isPast = Temporal.PlainDate.compare(day.date, today) < 0;
 
     const isNight = schedule ? isNightSchedule(schedule.startHour, schedule.endHour) : false;
+    const incidents = normalizeIncidents(attendance?.incidents);
 
     const checkIn = attendance?.checkIn;
     const checkOut = attendance?.checkOut;
@@ -46,9 +53,7 @@ const CalendarAttendanceDay = React.memo(
           backgroundColor: day.isInMonth ? "#fff" : "#f6f6f6",
           position: "relative",
           transition: "all .25s ease",
-          "&:hover": day.isInMonth && {
-            backgroundColor: "#F1F5F9",
-          },
+          "&:hover": day.isInMonth ? { backgroundColor: "#F1F5F9" } : undefined,
         }}
       >
         {/* Día */}
@@ -102,7 +107,7 @@ const CalendarAttendanceDay = React.memo(
             <Box textAlign="left">
               {/* Incidencias */}
               {attendance.hasIncidents ? (
-                attendance.incidents.map((inc) => (
+                incidents.map((inc) => (
                   <Box
                     key={inc.id}
                     onClick={() => onIncidentClick(inc.id)}

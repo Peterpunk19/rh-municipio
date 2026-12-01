@@ -3,12 +3,12 @@
 import React, { useState, useEffect } from "react";
 import { Autocomplete, TextField, CircularProgress, MenuItem, Paper } from "@mui/material";
 import { useDebouncedCallback } from "use-debounce";
-import { CustomAutocompleteProps } from "@/components/customFields/type";
+import type { CustomAutocompleteProps } from "@/components/customFields/type";
 
 export type { CustomAutocompleteProps };
 
 const CustomAutocompleteSearchField = ({ field, handleChange, initialOption }: CustomAutocompleteProps) => {
-  const [inputValue, setInputValue] = useState(field.value);
+  const [inputValue, setInputValue] = useState<string>(field.value ?? "");
   const [loading, setLoading] = useState(false);
   const [options, setOptions] = useState<any[]>(initialOption ? [initialOption] : []);
   const [selectedOption, setSelectedOption] = useState<any>(initialOption || null);
@@ -19,7 +19,7 @@ const CustomAutocompleteSearchField = ({ field, handleChange, initialOption }: C
     setLoading(true);
     try {
       const separator = field.url.includes("?") ? "&" : "?";
-      const response = await fetch(`${field.url}${separator}search=${query}`);
+      const response = await fetch(`${field.url}${separator}search=${encodeURIComponent(query)}`);
       const data = await response.json();
       setOptions(data.responseObject || []);
     } catch (error) {
@@ -47,10 +47,15 @@ const CustomAutocompleteSearchField = ({ field, handleChange, initialOption }: C
       freeSolo
       options={options}
       filterOptions={(x) => x}
-      getOptionLabel={(option) => option.label}
+      getOptionLabel={(option) =>
+        typeof option === "string" ? option : option?.label ?? ""
+      }
       inputValue={inputValue}
       onInputChange={(_, option) => setInputValue(option)}
-      onChange={(_, option) => handleChange(_, option)}
+      onChange={(event, option) => {
+        setSelectedOption(option);
+        handleChange(event, option);
+      }}
       value={selectedOption}
       loading={loading}
       renderInput={(params) => (
@@ -61,7 +66,12 @@ const CustomAutocompleteSearchField = ({ field, handleChange, initialOption }: C
           fullWidth
           InputProps={{
             ...params.InputProps,
-            endAdornment: loading ? <CircularProgress color="inherit" size={20} /> : null,
+            endAdornment: (
+              <>
+                {loading && <CircularProgress color="inherit" size={20} />}
+                {params.InputProps.endAdornment}
+              </>
+            ),
           }}
         />
       )}

@@ -4,15 +4,12 @@ import { RequestTemplateProps } from "./types";
 import {formatDateToText, toTitleCase} from "@/utils/formatter";
 
 const ChangeAdscription: React.FC<RequestTemplateProps> = ({ data, styles, type }) => {
-  console.log("ChangeAdscription", data);
   const employeeName = `${data.employee.name} ${data.employee.paternal_last_name} ${data.employee.maternal_last_name}`;
   const categoryName = data.employee.employee_hiring[0]?.category?.display_name;
   const employeeNumber = data.employee.number_employee;
   const employeeType = data.employee.employee_hiring[0]?.employee_type?.display_name;
-  const destinationDirector = data?.destinationDirector;
-  const directorName = `${destinationDirector?.name} ${destinationDirector?.paternal_last_name} ${destinationDirector?.maternal_last_name}`;
   const destinationDirection = data.requestDetail?.new_direccion?.display_name;
-  const changeDate = formatDateToText(data.changeDate);
+  const changeDate = formatDateToText(data.changeDate, true);
   const rhDirector = data?.rhDirector;
   const rhDirectorName = `${rhDirector?.name} ${rhDirector?.paternal_last_name} ${rhDirector?.maternal_last_name}`;
 
@@ -45,7 +42,7 @@ const ChangeAdscription: React.FC<RequestTemplateProps> = ({ data, styles, type 
                 Municipal Centralizada y para garantizar la funcionalidad de las mismas, a través de los
                 movimientos nominales de las plantillas de plazas; en acatamiento al artículo 98, fracción II, del
                 Reglamento de la Administración Pública de Tuxtla Gutiérrez, y en seguimiento al Oficio
-                N° {data.oficio}, hago de su conocimiento que, a partir del {data.request.start_date} del presente año,
+                N° {data.oficio}, hago de su conocimiento que, a partir del {changeDate},
                 quedará adscrito a la {destinationDirection ? toTitleCase(destinationDirection) : ""}.
               </Text>
 

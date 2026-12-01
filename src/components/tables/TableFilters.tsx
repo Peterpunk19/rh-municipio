@@ -1,3 +1,5 @@
+"use client";
+
 import { useState, useEffect } from "react";
 import Box from "@mui/material/Box";
 import { MenuItem, Grid2 as Grid } from "@mui/material";
@@ -21,24 +23,28 @@ import type { RootState } from "@/store/store";
 import dayjs from "dayjs";
 import "dayjs/locale/es";
 
+const EMPTY_FILTERS: FiltersConfig[] = [];
+const EMPTY_VALUES: Record<string, any> = {};
+
 const TableFilters = (props: EnhancedTableToolbarProps) => {
-  const { filters = [], entity } = props;
-  const { values } = useSelector((state: RootState) => state.filters[entity] || { values: {}, searchTerm: "" });
+  const { filters = EMPTY_FILTERS, entity } = props;
+  const values = useSelector((state: RootState) => state.filters[entity]?.values ?? EMPTY_VALUES);
   const [localState, setLocalState] = useState<Record<string, any>>(() => ({}));
   const dispatch = useDispatch();
-  const { filterOpen } = useSelector((state: RootState) => state.filters[entity] || { filterOpen: false });
+  const filterOpen = useSelector((state: RootState) => state.filters[entity]?.filterOpen ?? false);
 
   useEffect(() => {
     if (Object.keys(values).length === 0 && filters.length > 0) {
       const initialLocalState: Record<string, any> = {};
       filters.forEach((filter) => {
-        if (filter.defaultValue) {
+        if (filter.defaultValue !== undefined && filter.defaultValue !== null) {
           initialLocalState[filter.key] = filter.defaultValue;
         }
       });
-      setLocalState(initialLocalState);
+      // Evitar un estado nuevo en cada render cuando no hay valores por defecto.
+      setLocalState(Object.keys(initialLocalState).length ? initialLocalState : EMPTY_VALUES);
       filters.forEach((filter) => {
-        if (filter.defaultValue) {
+        if (filter.defaultValue !== undefined && filter.defaultValue !== null) {
           dispatch(
             updateFilter({
               entity,
@@ -51,7 +57,7 @@ const TableFilters = (props: EnhancedTableToolbarProps) => {
     } else if (values) {
       setLocalState(values);
     }
-  }, [values, filters]);
+  }, [values, filters, dispatch, entity]);
 
   const handleFilterChange = (filterKey: string, value: any) => {
     const isDateFilter = filters.some(
@@ -91,7 +97,7 @@ const TableFilters = (props: EnhancedTableToolbarProps) => {
             key={filter.key}
             placeholder={filter.label}
             size="small"
-            value={localState[filter.key] || ""}
+            value={localState[filter.key] ?? ""}
             onChange={(e) => handleFilterChange(filter.key, e.target.value)}
             InputProps={{
               startAdornment: (
@@ -107,7 +113,7 @@ const TableFilters = (props: EnhancedTableToolbarProps) => {
         return (
           <CustomSelect
             key={filter.key}
-            value={localState[filter.key] || ""}
+            value={localState[filter.key] ?? ""}
             label={filter.label}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFilterChange(filter.key, e.target.value)}
             fullWidth

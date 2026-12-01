@@ -97,8 +97,8 @@ const Profile = () => {
         fetchSecretariasData(),
       ]);
 
-      if (categoriesResponse.success) setCategories(categoriesResponse.responseObject || []);
-      if (employeeTypesResponse.success) setEmployeeTypes(employeeTypesResponse.responseObject || []);
+      if (categoriesResponse?.success) setCategories(categoriesResponse.responseObject || []);
+      if (employeeTypesResponse?.success) setEmployeeTypes(employeeTypesResponse.responseObject || []);
       if (secretariasResponse.success) setSecretarias(secretariasResponse.responseObject || []);
     } catch (error: any) {
       logger.error({ error: error.message, stack: error.stack });
@@ -139,13 +139,20 @@ const Profile = () => {
   }, [id]);
 
   const onTabChange = (event: React.SyntheticEvent, newValue: number) => {
-    dispatch(
-      updateFilter({
-        entity: event.target.id,
-        key: "employee_id",
-        value: id,
-      }),
-    );
+    // El clic puede originarse en un icono o en el texto del Tab.
+    const tab = event.target instanceof Element
+      ? event.target.closest<HTMLElement>('[role="tab"]')
+      : null;
+
+    if (tab?.id && typeof id === "string") {
+      dispatch(
+        updateFilter({
+          entity: tab.id,
+          key: "employee_id",
+          value: id,
+        }),
+      );
+    }
 
     handleTabChange(event, newValue);
   };
@@ -170,192 +177,194 @@ const Profile = () => {
 
   return (
     <PageContainer title={fullName}>
-      <Grid container spacing={3}>
-        <Breadcrumb title="Perfil del empleado" items={BCrumb} />
+      <>
+        <Grid container spacing={3}>
+          <Breadcrumb title="Perfil del empleado" items={BCrumb} />
 
-        <BlankCard>
-          <EmployeeProfileCard employeeData={employeeData} />
-        </BlankCard>
-
-        <Grid size={12}>
           <BlankCard>
-            <Box sx={{ pl: 2 }}>
-              <Tabs
-                value={value}
-                onChange={onTabChange}
-                scrollButtons="auto"
-                aria-label="profile tabs"
-                TabIndicatorProps={{
-                  sx: {
-                    height: 3,
-                    borderRadius: 2,
-                    transition: "all 0.3s ease",
-                  },
-                }}
-              >
-                {[
-                  {
-                    label: "Datos Generales",
-                    icon: <IconUserCircle size={22} />,
-                    a11y: "personalInformation",
-                  },
-                  {
-                    label: "Historial de contratación",
-                    icon: <IconArticle size={22} />,
-                    a11y: "hiringInformation",
-                  },
-                  {
-                    label: "Incidencias",
-                    icon: <IconAlertCircle size={22} />,
-                    a11y: "employeesIncidents",
-                  },
-                  {
-                    label: "Solicitudes",
-                    icon: <IconFileInvoice size={22} />,
-                    a11y: "employeeRequests",
-                  },
-                  {
-                    label: "Asistencias",
-                    icon: <IconFingerprint size={22} />,
-                    a11y: "employeesAttendances",
-                  },
-                  {
-                    label: "Calendario",
-                    icon: <IconCalendar size={22} />,
-                    a11y: "employeesCalendarAttendance",
-                  },
-                  {
-                    label: "Ubicación y horario",
-                    icon: <IconClock size={22} />,
-                    a11y: "employeesSchedule",
-                  },
-                ].map(({ label, icon, a11y }) => (
-                  <Tab
-                    key={a11y}
-                    label={label}
-                    icon={icon}
-                    iconPosition="start"
-                    {...a11yPropsProfile(a11y)}
-                    sx={{
-                      transition: "all 0.25s ease",
-                      "&.Mui-selected": {
-                        color: "primary.main",
-                        fontWeight: 600,
-                        transform: "scale(1.05)",
-                      },
-                    }}
-                  />
-                ))}
-              </Tabs>
-            </Box>
-
-            <Divider />
-
-            <CardContent id="profile-tabs-content">
-              <TabPanel value={value} index={0}>
-                <PersonalTab employeeData={employeeData} />
-                <AddressTab employeeData={employeeData} />
-              </TabPanel>
-
-              <TabPanel value={value} index={1}>
-                <HiringTab
-                  employeeData={employeeData}
-                  onTerminateContract={handleTerminateContract}
-                  onCreateNewContract={handleCreateNewContract}
-                />
-              </TabPanel>
-
-              <TabPanel value={value} index={2}>
-                <EmployeesIncidents />
-              </TabPanel>
-
-              <TabPanel value={value} index={3}>
-                <EmployeeRequests />
-              </TabPanel>
-
-              <TabPanel value={value} index={4}>
-                <EmployeesAttendances
-                  employeeData={employeeData}
-                  actionButtons={{ downloadPdf: true, createAttendance: false }}
-                  showSearchBar={false}
-                />
-              </TabPanel>
-
-              <TabPanel value={value} index={5}>
-                <Box display="flex" justifyContent="space-between" mb={2} gap={1}>
-                  <Box flex={1}>
-                    <Typography variant="subtitle1" color="text.secondary">
-                      HORARIO:
-                    </Typography>
-
-                    {employeeData.job_schedule_employee.length ? (
-                      <Typography variant="subtitle1" fontWeight={600} mb={0.5} sx={{ whiteSpace: "pre-line" }}>
-                        {formatScheduleText(employeeData.job_schedule_employee)}
-                      </Typography>
-                    ) : employeeData.job_schedule_calendar.length ? (
-                      <Typography variant="subtitle1" fontWeight={600} color="text.secondary">
-                        Ver en el calendario
-                      </Typography>
-                    ) : (
-                      <Typography variant="subtitle1" fontWeight={600} color="text.secondary">
-                        No tiene asignado
-                      </Typography>
-                    )}
-                  </Box>
-
-                  <Box flex={1} textAlign="right">
-                    <Typography variant="subtitle1" color="text.secondary">
-                      TIPO DE ASISTENCIA:
-                    </Typography>
-
-                    {employeeData.employee_attendance_type.length ? (
-                      <Typography variant="subtitle1" fontWeight={600} mb={0.5} sx={{ whiteSpace: "pre-line" }}>
-                        {employeeData.employee_attendance_type[0].attendance.display_name}
-                      </Typography>
-                    ) : (
-                      <Typography variant="subtitle1" fontWeight={600} color="text.secondary">
-                        No tiene asignado
-                      </Typography>
-                    )}
-                  </Box>
-                </Box>
-
-                <CustomCalendarAttendance employeeData={employeeData} />
-              </TabPanel>
-
-              <TabPanel value={value} index={6}>
-                <LocationScheduleTab employeeData={employeeData} />
-              </TabPanel>
-            </CardContent>
+            <EmployeeProfileCard employeeData={employeeData} />
           </BlankCard>
-        </Grid>
-      </Grid>
-      {openTerminateModal && (
-        <TerminateContractModal
-          open={openTerminateModal}
-          hiring={selectedHiring}
-          onClose={() => setOpenTerminateModal(false)}
-          onSuccess={() => {
-            setOpenTerminateModal(false);
-            fetchEmployee();
-          }}
-        />
-      )}
 
-      {openCreateContractModal && (
-        <CreateContractModal
-          open={openCreateContractModal}
-          employeeData={employeeData}
-          categories={categories}
-          employeeTypes={employeeTypes}
-          secretarias={secretarias}
-          onClose={() => setOpenCreateContractModal(false)}
-          onSuccess={() => {
-            setOpenCreateContractModal(false);
-            fetchEmployee();
-          }}
-        />
-      )}
+          <Grid size={12}>
+            <BlankCard>
+              <Box sx={{ pl: 2 }}>
+                <Tabs
+                  value={value}
+                  onChange={onTabChange}
+                  scrollButtons="auto"
+                  aria-label="profile tabs"
+                  TabIndicatorProps={{
+                    sx: {
+                      height: 3,
+                      borderRadius: 2,
+                      transition: "all 0.3s ease",
+                    },
+                  }}
+                >
+                  {[
+                    {
+                      label: "Datos Generales",
+                      icon: <IconUserCircle size={22} />,
+                      a11y: "personalInformation",
+                    },
+                    {
+                      label: "Historial de contratación",
+                      icon: <IconArticle size={22} />,
+                      a11y: "hiringInformation",
+                    },
+                    {
+                      label: "Incidencias",
+                      icon: <IconAlertCircle size={22} />,
+                      a11y: "employeesIncidents",
+                    },
+                    {
+                      label: "Solicitudes",
+                      icon: <IconFileInvoice size={22} />,
+                      a11y: "employeeRequests",
+                    },
+                    {
+                      label: "Asistencias",
+                      icon: <IconFingerprint size={22} />,
+                      a11y: "employeesAttendances",
+                    },
+                    {
+                      label: "Calendario",
+                      icon: <IconCalendar size={22} />,
+                      a11y: "employeesCalendarAttendance",
+                    },
+                    {
+                      label: "Ubicación y horario",
+                      icon: <IconClock size={22} />,
+                      a11y: "employeesSchedule",
+                    },
+                  ].map(({ label, icon, a11y }) => (
+                    <Tab
+                      key={a11y}
+                      label={label}
+                      icon={icon}
+                      iconPosition="start"
+                      {...a11yPropsProfile(a11y)}
+                      sx={{
+                        transition: "all 0.25s ease",
+                        "&.Mui-selected": {
+                          color: "primary.main",
+                          fontWeight: 600,
+                          transform: "scale(1.05)",
+                        },
+                      }}
+                    />
+                  ))}
+                </Tabs>
+              </Box>
+
+              <Divider />
+
+              <CardContent id="profile-tabs-content">
+                <TabPanel value={value} index={0}>
+                  <PersonalTab employeeData={employeeData} />
+                  <AddressTab employeeData={employeeData} />
+                </TabPanel>
+
+                <TabPanel value={value} index={1}>
+                  <HiringTab
+                    employeeData={employeeData}
+                    onTerminateContract={handleTerminateContract}
+                    onCreateNewContract={handleCreateNewContract}
+                  />
+                </TabPanel>
+
+                <TabPanel value={value} index={2}>
+                  <EmployeesIncidents />
+                </TabPanel>
+
+                <TabPanel value={value} index={3}>
+                  <EmployeeRequests />
+                </TabPanel>
+
+                <TabPanel value={value} index={4}>
+                  <EmployeesAttendances
+                    employeeData={employeeData}
+                    actionButtons={{ downloadPdf: true, createAttendance: false }}
+                    showSearchBar={false}
+                  />
+                </TabPanel>
+
+                <TabPanel value={value} index={5}>
+                  <Box display="flex" justifyContent="space-between" mb={2} gap={1}>
+                    <Box flex={1}>
+                      <Typography variant="subtitle1" color="text.secondary">
+                        HORARIO:
+                      </Typography>
+
+                      {employeeData.job_schedule_employee.length ? (
+                        <Typography variant="subtitle1" fontWeight={600} mb={0.5} sx={{ whiteSpace: "pre-line" }}>
+                          {formatScheduleText(employeeData.job_schedule_employee)}
+                        </Typography>
+                      ) : employeeData.job_schedule_calendar.length ? (
+                        <Typography variant="subtitle1" fontWeight={600} color="text.secondary">
+                          Ver en el calendario
+                        </Typography>
+                      ) : (
+                        <Typography variant="subtitle1" fontWeight={600} color="text.secondary">
+                          No tiene asignado
+                        </Typography>
+                      )}
+                    </Box>
+
+                    <Box flex={1} textAlign="right">
+                      <Typography variant="subtitle1" color="text.secondary">
+                        TIPO DE ASISTENCIA:
+                      </Typography>
+
+                      {employeeData.employee_attendance_type.length ? (
+                        <Typography variant="subtitle1" fontWeight={600} mb={0.5} sx={{ whiteSpace: "pre-line" }}>
+                          {employeeData.employee_attendance_type[0].attendance.display_name}
+                        </Typography>
+                      ) : (
+                        <Typography variant="subtitle1" fontWeight={600} color="text.secondary">
+                          No tiene asignado
+                        </Typography>
+                      )}
+                    </Box>
+                  </Box>
+
+                  <CustomCalendarAttendance employeeData={employeeData} />
+                </TabPanel>
+
+                <TabPanel value={value} index={6}>
+                  <LocationScheduleTab employeeData={employeeData} />
+                </TabPanel>
+              </CardContent>
+            </BlankCard>
+          </Grid>
+        </Grid>
+        {openTerminateModal && (
+          <TerminateContractModal
+            open={openTerminateModal}
+            hiring={selectedHiring}
+            onClose={() => setOpenTerminateModal(false)}
+            onSuccess={() => {
+              setOpenTerminateModal(false);
+              fetchEmployee();
+            }}
+          />
+        )}
+
+        {openCreateContractModal && (
+          <CreateContractModal
+            open={openCreateContractModal}
+            employeeData={employeeData}
+            categories={categories}
+            employeeTypes={employeeTypes}
+            secretarias={secretarias}
+            onClose={() => setOpenCreateContractModal(false)}
+            onSuccess={() => {
+              setOpenCreateContractModal(false);
+              fetchEmployee();
+            }}
+          />
+        )}
+      </>
     </PageContainer>
   );
 };

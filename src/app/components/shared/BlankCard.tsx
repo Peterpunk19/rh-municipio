@@ -3,6 +3,7 @@ import { Card } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { AppState } from '@/store/store';
 import {useSelector} from '@/store/hooks';
+import type { JSX } from "react";
 
 type Props = {
   className?: string;

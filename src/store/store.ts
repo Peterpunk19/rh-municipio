@@ -112,3 +112,4 @@ export const persistor = typeof window !== "undefined" ? persistStore(store) : n
 
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;
+export type AppState = RootState;

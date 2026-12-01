@@ -6,7 +6,6 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { styled } from '@mui/material/styles';
 import BlankCard from '../../shared/BlankCard';
-import badgeImg from '/public/images/landingpage/shape/badge.svg';
 import Image from 'next/image';
 
 const ImgCard = styled(BlankCard)(() => ({
@@ -32,7 +31,14 @@ const GuaranteeCard = () => {
         >
           <Stack direction="row" alignItems="center">
             <Box pl={2}>
-              <Image src={badgeImg} alt="bagde" />
+              <Image
+                src="/images/landingpage/shape/badge.svg"
+                alt="Moneyback guarantee"
+                width={80}
+                height={80}
+                unoptimized
+                style={{ objectFit: 'contain' }}
+              />
             </Box>
             <Box pl={3}>
               <Typography variant="h4">100% moneyback guarantee</Typography>

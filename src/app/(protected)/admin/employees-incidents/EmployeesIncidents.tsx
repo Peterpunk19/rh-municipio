@@ -34,9 +34,9 @@ const BCrumb = [
 ];
 
 export default function EmployeesIncidents({
-  role = ROLES.ADMIN,
-  header = adminHeader,
-}: {
+                                             role = ROLES.ADMIN,
+                                             header = adminHeader,
+                                           }: {
   role?: string;
   header?: readonly HeadCell[];
 }) {
@@ -47,6 +47,10 @@ export default function EmployeesIncidents({
     (state: RootState) => state.filters.employeesIncidents || { searchTerm: "", values: {} },
   );
   const { user } = useCurrentUser();
+  const employeeId =
+    user && "employee_id" in user && typeof user.employee_id === "string"
+      ? user.employee_id
+      : undefined;
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -117,34 +121,36 @@ export default function EmployeesIncidents({
 
   return (
     <PageContainer title={title} description={title}>
-      {showSearchBar && <Breadcrumb title={title} items={BCrumb} />}
-      <TableWithPagination
-        title=""
-        headCells={header}
-        items={items}
-        columnTypeConfig={columnTypeConfig}
-        filtersConfig={tableFiltersConfig}
-        entity={ENTITY}
-        emptyMessage={emptyMessage}
-        createLink={createLink}
-        onRowDetailClick={handleOpenDetailModal}
-      >
-        <CustomIncidentStatusComponent />
-      </TableWithPagination>
-      <IncidentCreateModal
-        open={isModalOpen}
-        onClose={handleCloseModal}
-        employeeId={user?.employee_id}
-        onSuccess={handleSuccess}
-      />
-      {selectedIncident && (
-        <Dialog open={isDetailModalOpen} onClose={handleCloseDetailModal} fullWidth maxWidth="md">
-          <DialogTitle id="alert-dialog-title">Detalle de incidencia</DialogTitle>
-          <DialogContent>
-            <IncidentDetailModal id={selectedIncident} />
-          </DialogContent>
-        </Dialog>
-      )}
+      <>
+        {showSearchBar && <Breadcrumb title={title} items={BCrumb} />}
+        <TableWithPagination
+          title=""
+          headCells={header}
+          items={items}
+          columnTypeConfig={columnTypeConfig}
+          filtersConfig={tableFiltersConfig}
+          entity={ENTITY}
+          emptyMessage={emptyMessage}
+          createLink={createLink}
+          onRowDetailClick={handleOpenDetailModal}
+        >
+          <CustomIncidentStatusComponent />
+        </TableWithPagination>
+        <IncidentCreateModal
+          open={isModalOpen}
+          onClose={handleCloseModal}
+          employeeId={employeeId}
+          onSuccess={handleSuccess}
+        />
+        {selectedIncident && (
+          <Dialog open={isDetailModalOpen} onClose={handleCloseDetailModal} fullWidth maxWidth="md">
+            <DialogTitle id="alert-dialog-title">Detalle de incidencia</DialogTitle>
+            <DialogContent>
+              <IncidentDetailModal id={selectedIncident} />
+            </DialogContent>
+          </Dialog>
+        )}
+      </>
     </PageContainer>
   );
 }

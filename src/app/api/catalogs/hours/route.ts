@@ -6,7 +6,7 @@ import { HttpMessages } from "@/common/response/messages";
 export async function GET() {
   try {
     const hours = await getHours();
-    const response = HttpResponse.success(HttpMessages.success, hours);
+    const response = HttpResponse.success(HttpMessages.catalog.success, hours);
     return handleHttpResponse(response);
   } catch (error) {
     const response = HttpResponse.failure(HttpMessages.error.internalServerError, error);

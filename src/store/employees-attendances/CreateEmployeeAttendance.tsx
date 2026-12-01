@@ -5,8 +5,8 @@ interface StateType {
   formData: {
     employeeId: string;
     description: string;
-    checkIn: null;
-    checkOut: null;
+    checkIn: string | null;
+    checkOut: string | null;
   };
   errors: {
     [key: string]: string;

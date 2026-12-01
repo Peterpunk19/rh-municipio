@@ -1,16 +1,17 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import dynamic from "next/dynamic";
 const Chart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
 import { useTheme } from '@mui/material/styles';
+import type { Theme } from '@mui/material/styles';
 import {
   Grid,
   Stack,
   Typography,
   Avatar,
-  Box, TextField
+  Box
 } from '@mui/material';
 
 import { IconAlertTriangle } from '@tabler/icons-react';
@@ -31,9 +32,24 @@ interface Props {
   title?: string;
 }
 
+// Conserva el color principal de la familia de la paleta, incluso si es personalizada.
+function getPaletteColor(theme: Theme, color?: string | null): string {
+  const key = color?.split(".")[0];
+
+  if (key && Object.prototype.hasOwnProperty.call(theme.palette, key)) {
+    const entry: unknown = theme.palette[key as keyof Theme["palette"]];
+
+    if (entry !== null && typeof entry === "object" &&
+      "main" in entry && typeof entry.main === "string") {
+      return entry.main;
+    }
+  }
+
+  return theme.palette.primary.main;
+}
+
 const IncidentsByTypeChart = ({ date, isLoading, title }: Props) => {
   const theme = useTheme();
-  const today = new Date().toISOString().slice(0, 10);
   const [data, setData] = useState<IncidentByType[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -75,9 +91,7 @@ const IncidentsByTypeChart = ({ date, isLoading, title }: Props) => {
         text: 'Total de incidencias',
       },
     },
-    colors: data.map(d =>
-      theme.palette?.[d.color?.split('.')[0]]?.main || theme.palette.primary.main
-    ),
+    colors: data.map(d => getPaletteColor(theme, d.color)),
     tooltip: {
       y: {
         formatter: (val: number) => `${val} incidencias`,
@@ -142,9 +156,7 @@ const IncidentsByTypeChart = ({ date, isLoading, title }: Props) => {
                     sx={{
                       width: 9,
                       height: 9,
-                      bgcolor:
-                        theme.palette?.[item.color?.split('.')[0]]?.main
-                        || theme.palette.primary.main,
+                      bgcolor: getPaletteColor(theme, item.color),
                     }}
                   />
                   <Typography variant="body2">

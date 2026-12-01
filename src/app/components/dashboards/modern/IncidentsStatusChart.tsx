@@ -5,11 +5,23 @@ import dynamic from "next/dynamic";
 const Chart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
 import { useTheme } from '@mui/material/styles';
-import { Grid2 as Grid, Stack, Typography, Avatar, Box } from '@mui/material';
-import { IconChecklist } from '@tabler/icons-react';
+import type { Theme } from '@mui/material/styles';
+import { Grid2 as Grid, Stack, Typography, Avatar } from '@mui/material';
 
 import DashboardCard from '../../shared/DashboardCard';
 import SkeletonYearlyBreakupCard from "../skeleton/YearlyBreakupCard";
+
+function getPaletteColor(theme: Theme, color?: string | null): string {
+  const key = color?.split(".")[0];
+  if (key && Object.prototype.hasOwnProperty.call(theme.palette, key)) {
+    const entry: unknown = theme.palette[key as keyof Theme["palette"]];
+    if (entry !== null && typeof entry === "object" &&
+      "main" in entry && typeof entry.main === "string") {
+      return entry.main;
+    }
+  }
+  return theme.palette.primary.main;
+}
 
 interface IncidentStatusItem {
   id: number;
@@ -48,9 +60,7 @@ const IncidentsStatusChart = ({ date, isLoading, title }: Props) => {
   const series = data.map(d => d.value);
   const labels = data.map(d => d.label);
 
-  const colors = data.map(d =>
-    theme.palette?.[d.color]?.main || theme.palette.primary.main
-  );
+  const colors = data.map(d => getPaletteColor(theme, d.color));
 
   const options: any = {
     chart: {
@@ -107,9 +117,7 @@ const IncidentsStatusChart = ({ date, isLoading, title }: Props) => {
                   sx={{
                     width: 9,
                     height: 9,
-                    bgcolor:
-                      theme.palette?.[item.color]?.main
-                      || theme.palette.primary.main,
+                    bgcolor: getPaletteColor(theme, item.color),
                   }}
                 />
                 <Typography variant="subtitle2">

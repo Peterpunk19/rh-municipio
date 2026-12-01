@@ -29,7 +29,6 @@ import { INCIDENTS_ROLES_PERMISSIONS } from "@/common/constants/IncidentsRolesPe
 import { IncidentRulesService } from "@/app/api/services/incident-rules.service";
 import { INCIDENT_TYPES_ID } from "@/common/constants/IncidentTypes";
 import { generateIncidentDates, validateIncidentDateConflicts } from "@/common/utils";
-import { isSameDay } from "date-fns";
 
 export async function POST(request: NextRequest) {
   const validationRequest = await validateRequest<IEmployeeIncident>(request, EmployeeIncidentsPostSchema);
@@ -110,7 +109,7 @@ export async function POST(request: NextRequest) {
     if (body.incidentId === INCIDENT_TYPES_ID.PERMISO_ECONOMICO_CUMPLEANOS) {
       const employee = await EmployeeService.getEmployeeById(Number(body.employeeId));
 
-      if (!isSameDayAndMonth(employee.birthday, body.startDate)) {
+      if (!employee?.birthday || !isSameDayAndMonth(employee.birthday, body.startDate)) {
         return failureResponse(HttpMessages.employeeIncidents.incidentPermissionByBirthdayFailed);
       }
     }

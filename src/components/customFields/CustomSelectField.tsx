@@ -6,7 +6,7 @@ import CustomSelect from "@/app/components/forms/theme-elements/CustomSelect";
 import { useSelector } from "@/store/hooks";
 import { useFetchOptions } from "@/components/customHooks/useFetchOptions";
 import { fetchCatalogData } from "@/services/catalogs";
-import { CustomFieldProps } from "@/components/customFields/type";
+import type { CustomFieldProps } from "./select-field-types";
 
 const CustomSelectField: React.FC<CustomFieldProps> = ({ field, handleChange }) => {
   const formValues = useSelector((state: any) => state.employeesReducer.values);

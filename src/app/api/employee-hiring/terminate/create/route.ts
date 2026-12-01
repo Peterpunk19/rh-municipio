@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
       terminationDate: new Date(body.terminationDate),
       reason: body.reason,
       comments: body.comments,
-      userId: Number(authResponse.userId ?? authResponse.user?.id),
+      userId: authResponse.userId,
     });
 
     return handleHttpResponse(HttpResponse.success("Contrato terminado correctamente", result));

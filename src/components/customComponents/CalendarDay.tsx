@@ -5,7 +5,7 @@ import { Box, Typography, Grid2 as Grid, Chip } from "@mui/material";
 import { IconMoon, IconSun } from "@tabler/icons-react";
 import { Temporal } from "@js-temporal/polyfill";
 import { IconClockCheck, IconClockDown, IconClockUp } from "@tabler/icons-react";
-import { ICalendarDay, IAttendanceCalendar, IScheduleData } from "@/components/types";
+import type { ICalendarDay, IAttendanceCalendar, IScheduleData } from "@/components/types";
 import { formatDate } from "@/utils/formatter";
 
 interface Props {
@@ -25,6 +25,12 @@ interface Props {
   isDragging?: boolean;
 }
 
+// Acepta una incidencia individual, una lista o la ausencia de incidencias.
+function normalizeIncidents<T>(value: T | T[] | null | undefined): T[] {
+  if (value == null) return [];
+  return Array.isArray(value) ? value : [value];
+}
+
 const isNightSchedule = (start: string, end: string) => {
   const startHour = Number(start.split(":")[0]);
   const endHour = Number(end.split(":")[0]);
@@ -36,22 +42,23 @@ const isNightSchedule = (start: string, end: string) => {
 
 const CalendarDay = React.memo(
   ({
-    day,
-    today,
-    isSelected,
-    attendance,
-    onClick,
-    isWorkDay,
-    schedule,
-    showSchedule,
-    scheduleData,
-    onScheduleClick,
-    onMouseDown,
-    onMouseEnter,
-    onMouseUp,
-    isDragging,
-  }: Props) => {
+     day,
+     today,
+     isSelected,
+     attendance,
+     onClick,
+     isWorkDay,
+     schedule,
+     showSchedule,
+     scheduleData,
+     onScheduleClick,
+     onMouseDown,
+     onMouseEnter,
+     onMouseUp,
+     isDragging,
+   }: Props) => {
     const isNight = schedule ? isNightSchedule(schedule.startHour, schedule.endHour) : false;
+    const incidents = normalizeIncidents(attendance?.incidents);
 
     const dateStr = day.date.toString();
     const isToday = Temporal.PlainDate.compare(day.date, today) === 0;
@@ -179,74 +186,74 @@ const CalendarDay = React.memo(
             {attendance ? (
               <>
                 {attendance.hasIncidents
-                  ? attendance.incidents.map((inc) => (
+                  ? incidents.map((inc) => (
+                    <Box
+                      key={inc.id}
+                      sx={{
+                        mb: 0.5,
+                        px: 1,
+                        py: 0.3,
+                        borderRadius: 1,
+                        backgroundColor: inc.bgColorOnCalendar,
+                        color: inc.colorOnCalendar,
+                        fontSize: "0.75rem",
+                        fontWeight: 600,
+                      }}
+                    >
+                      {inc.type}
+
+                      {inc.type === "INCAPACIDADES" && (
+                        <Chip
+                          size="small"
+                          label={`${attendance.percentageSalary}% salario`}
+                          sx={{
+                            mt: 0.25,
+                            height: 18,
+                            fontSize: "0.65rem",
+                            bgcolor: "rgba(255,255,255,0.25)",
+                          }}
+                        />
+                      )}
+                    </Box>
+                  ))
+                  : (() => {
+                    let label = "";
+                    let bg = "";
+                    let color = "#fff";
+
+                    if (attendance.checkIn && attendance.checkOut) {
+                      label = "ASISTENCIA";
+                      bg = "success.attendance";
+                    } else if (attendance.checkIn && !attendance.checkOut) {
+                      label = "OMISIÓN DE SALIDA";
+                      bg = "warning.main";
+                    } else if (!attendance.checkIn && attendance.checkOut) {
+                      label = "OMISIÓN DE ENTRADA";
+                      bg = "warning.main";
+                    }
+
+                    if (!label) return null;
+
+                    return (
                       <Box
-                        key={inc.id}
+                        display="flex"
+                        alignItems="center"
+                        gap={1}
                         sx={{
                           mb: 0.5,
                           px: 1,
                           py: 0.3,
                           borderRadius: 1,
-                          backgroundColor: inc.bgColorOnCalendar,
-                          color: inc.colorOnCalendar,
-                          fontSize: "0.75rem",
-                          fontWeight: 600,
+                          backgroundColor: bg,
                         }}
                       >
-                        {inc.type}
-
-                        {inc.type === "INCAPACIDADES" && (
-                          <Chip
-                            size="small"
-                            label={`${attendance.percentageSalary}% salario`}
-                            sx={{
-                              mt: 0.25,
-                              height: 18,
-                              fontSize: "0.65rem",
-                              bgcolor: "rgba(255,255,255,0.25)",
-                            }}
-                          />
-                        )}
+                        <IconClockCheck size={14} color={color} />
+                        <Typography fontSize="0.75rem" fontWeight={600} sx={{ color }}>
+                          {label}
+                        </Typography>
                       </Box>
-                    ))
-                  : (() => {
-                      let label = "";
-                      let bg = "";
-                      let color = "#fff";
-
-                      if (attendance.checkIn && attendance.checkOut) {
-                        label = "ASISTENCIA";
-                        bg = "success.attendance";
-                      } else if (attendance.checkIn && !attendance.checkOut) {
-                        label = "OMISIÓN DE SALIDA";
-                        bg = "warning.main";
-                      } else if (!attendance.checkIn && attendance.checkOut) {
-                        label = "OMISIÓN DE ENTRADA";
-                        bg = "warning.main";
-                      }
-
-                      if (!label) return null;
-
-                      return (
-                        <Box
-                          display="flex"
-                          alignItems="center"
-                          gap={1}
-                          sx={{
-                            mb: 0.5,
-                            px: 1,
-                            py: 0.3,
-                            borderRadius: 1,
-                            backgroundColor: bg,
-                          }}
-                        >
-                          <IconClockCheck size={14} color={color} />
-                          <Typography fontSize="0.75rem" fontWeight={600} sx={{ color }}>
-                            {label}
-                          </Typography>
-                        </Box>
-                      );
-                    })()}
+                    );
+                  })()}
 
                 {!attendance.hasIncidents && (
                   <>

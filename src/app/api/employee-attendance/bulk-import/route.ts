@@ -7,6 +7,8 @@ import type { NextRequest } from "next/server";
 import { EmployeeAttendanceService } from "@/app/api/services/employee-attendance.service";
 import { validateRequest } from "@/common/request/validateRequest";
 import { EmployeeAttendanceBulkInsertSchema } from "@/schemas/employee-attendance";
+import { requireAttendanceImporter } from "@/lib/production-guards";
+import { NextResponse } from "next/server";
 import { AttendanceValidator } from "@/app/api/common/attendance-validator.service";
 
 interface AttendanceRequest {
@@ -23,6 +25,9 @@ interface AttendanceResponse extends AttendanceRequest {
 
 export async function POST(request: NextRequest) {
   try {
+    const importer = await requireAttendanceImporter(request);
+    if (importer instanceof NextResponse) return importer;
+
     const validatedRequest = await validateRequest<AttendanceRequest[]>(request, EmployeeAttendanceBulkInsertSchema);
     if (validatedRequest.response) return validatedRequest.response;
 
@@ -31,7 +36,14 @@ export async function POST(request: NextRequest) {
       return handleHttpResponse(HttpResponse.failure(HttpMessages.error.invalidRequest, {}));
     }
 
-    const employeeNumbers = body.map((emp) => String(emp.numberEmployee));
+    if (body.length === 0 || body.length > 1000) {
+      return NextResponse.json({ message: "El lote debe contener entre 1 y 1000 checadas" }, { status: 400 });
+    }
+    if (body.some((record) => record.isEntry !== 0 && record.isEntry !== 1)) {
+      return NextResponse.json({ message: "isEntry debe ser 0 o 1" }, { status: 400 });
+    }
+
+    const employeeNumbers = Array.from(new Set(body.map((emp) => String(emp.numberEmployee))));
 
     const timestamps = body.map((r) => new Date(r.dateTime)).filter((d) => !isNaN(d.getTime()));
 
@@ -41,6 +53,10 @@ export async function POST(request: NextRequest) {
 
     const minTime = Math.min(...timestamps.map((d) => d.getTime()));
     const maxTime = Math.max(...timestamps.map((d) => d.getTime()));
+
+    if (maxTime - minTime > 31 * 24 * 60 * 60 * 1000) {
+      return NextResponse.json({ message: "El lote no puede abarcar más de 31 días" }, { status: 400 });
+    }
 
     const minDate = new Date(minTime);
     const maxDate = new Date(maxTime);
@@ -58,7 +74,7 @@ export async function POST(request: NextRequest) {
       to,
     });
 
-    const createdById = 1;
+    const createdById = importer.userId;
     const processedRecords: AttendanceResponse[] = [];
 
     for (const record of body) {
@@ -83,7 +99,7 @@ export async function POST(request: NextRequest) {
         const allowedTypes = ["digital_clock", "intercalated"];
         const type = employee.employee_attendance_type[0]?.attendance?.name;
 
-        if (!allowedTypes.includes(type)) {
+        if (typeof type !== "string" || !allowedTypes.includes(type)) {
           responseRecord.status = "error";
           responseRecord.errorMessage = HttpMessages.employeeAttendanceType.notValid;
           processedRecords.push(responseRecord);
@@ -163,7 +179,11 @@ export async function POST(request: NextRequest) {
       } catch (error) {
         logger.error(error instanceof Error ? error : { error });
         responseRecord.status = "error";
-        responseRecord.errorMessage = error instanceof Error ? error.message : "Error desconocido";
+        const message = error instanceof Error ? error.message : "";
+        responseRecord.errorMessage =
+          message === HttpMessages.employeeAttendance.invalidFormatDate || message === HttpMessages.employee.idNotFound
+            ? message
+            : "No se pudo procesar la checada";
       }
 
       processedRecords.push(responseRecord);

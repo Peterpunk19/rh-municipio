@@ -6,9 +6,16 @@ import Box from "@mui/material/Box";
 import { fetchStatusIncidentsData } from "@/services/catalogs";
 import { useDispatch, useSelector } from "@/store/hooks";
 import { updateFilter } from "@/store/tables/FiltersSlice";
-import { RootState } from "@/store/store";
+import type { RootState } from "@/store/store";
 import { a11yProps } from "@/common/utils";
 import { updatePage } from "@/store/tables/PaginationSlice";
+
+interface IncidentStatus {
+  id: string;
+  name: string;
+  display_name: string;
+  total?: number | null;
+}
 
 const CustomIncidentStatusComponent = () => {
   const ENTITY = "employeesIncidents";
@@ -19,7 +26,7 @@ const CustomIncidentStatusComponent = () => {
 
   const [value, setValue] = React.useState(0);
   const [total, setTotal] = React.useState(0);
-  const [data, setData] = useState([]);
+  const [data, setData] = useState<IncidentStatus[]>([]);
   const { values: initialValuesFromRedux } = useSelector((state: RootState) => state.filters[ENTITY]);
 
   const IncidentsStatusFetchData = async () => {
@@ -28,8 +35,9 @@ const CustomIncidentStatusComponent = () => {
     await fetchStatusIncidentsData(params)
       .then((response) => {
         if (response?.responseObject) {
-          setData(response.responseObject);
-          const totalSum = response.responseObject.reduce((sum, incident) => sum + (incident.total || 0), 0);
+          const statuses: IncidentStatus[] = response.responseObject;
+          setData(statuses);
+          const totalSum = statuses.reduce((sum, incident) => sum + (incident.total ?? 0), 0);
           setTotal(totalSum);
         } else {
           setData([]);
@@ -43,7 +51,7 @@ const CustomIncidentStatusComponent = () => {
       });
   };
 
-  const handleChange = async (event: any, newValue: any) => {
+  const handleChange = async (_event: React.SyntheticEvent, newValue: number) => {
     dispatch(updatePage(1));
     await IncidentsStatusFetchData();
     setValue(newValue);
@@ -87,7 +95,7 @@ const CustomIncidentStatusComponent = () => {
           {...a11yProps(ENTITY, 0)}
         />
         {data &&
-          data.map((incidentStatus) => {
+          data.map((incidentStatus, index) => {
             return (
               <Tab
                 key={`${incidentStatus.id}_status`}
@@ -105,8 +113,8 @@ const CustomIncidentStatusComponent = () => {
                     }),
                   );
                 }}
-                label={`(${incidentStatus.total !== null ? incidentStatus.total : 0}) ${incidentStatus.display_name}`}
-                {...a11yProps(ENTITY, incidentStatus.id)}
+                label={`(${incidentStatus.total ?? 0}) ${incidentStatus.display_name}`}
+                {...a11yProps(ENTITY, index + 1)}
               />
             );
           })}

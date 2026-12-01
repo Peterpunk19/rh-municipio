@@ -1,5 +1,6 @@
 'use client'
 import { Box } from '@mui/material';
+import type { JSX } from "react";
 
 type Props = {
   children: JSX.Element|JSX.Element[];

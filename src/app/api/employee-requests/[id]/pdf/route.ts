@@ -1,4 +1,9 @@
-import { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { authMiddleware } from "@/middleware/authMiddleware";
+import { getRoleValueById, validateDireccionAccess } from "@/common/utils";
+import { ROLES } from "@/common/constants/Roles";
+import { EmployeeService } from "@/app/api/services/employee.service";
+import { RequestsPermissionsValidator } from "@/app/api/services/requests-permissions-validator.service";
 import { handleHttpResponse } from "@/common/response/handler";
 import { HttpResponse } from "@/common/response/model";
 import { HttpMessages } from "@/common/response/messages";
@@ -8,13 +13,25 @@ import type { RequestTemplateData } from "@/components/shared/pdfs/templates/req
 import { REQUEST_TYPES_NAME } from "@/common/constants/RequestTypes";
 import { logger } from "@/lib/logger";
 
-export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const authData = await authMiddleware();
+    if (authData instanceof NextResponse) return authData;
+    const role = getRoleValueById(authData.roleId);
+    if (!role) {
+      return handleHttpResponse(HttpResponse.failure("No autorizado", {}, 403));
+    }
+
     const { id } = await params;
     const requestId = Number(id);
-    if (!id || isNaN(requestId)) {
+    if (!id || !/^[-]?\d+$/.test(id)) {
       const response = HttpResponse.failure(HttpMessages.employeeRequests.invalidId, {});
       return handleHttpResponse(response);
+    }
+
+    // Prisma Int uses the signed 32-bit range. Do not send invalid IDs to MySQL.
+    if (!Number.isSafeInteger(requestId) || requestId <= 0 || requestId > 2147483647) {
+      return handleHttpResponse(HttpResponse.notFound(HttpMessages.employeeRequests.requestNotFound, {}));
     }
 
     const employeeRequest = await EmployeeRequestService.getEmployeeRequestForPDF(requestId);
@@ -24,7 +41,22 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       return handleHttpResponse(response);
     }
 
-    if (!employeeRequest.rhDirector || !employeeRequest.requestDetail) {
+    const targetEmployeeId = employeeRequest.employee.id;
+    if (role === ROLES.EMPLEADO && Number(authData.employeeId) !== targetEmployeeId) {
+      return handleHttpResponse(HttpResponse.failure("No autorizado para consultar esta solicitud", {}, 403));
+    }
+
+    const directionAccess = await validateDireccionAccess(
+      role, authData.userId, targetEmployeeId, EmployeeService,
+    );
+    const canView = await RequestsPermissionsValidator.validatePermission(
+      authData.roleId, employeeRequest.request.id, "can_view",
+    );
+    if (!directionAccess.allowed || !canView) {
+      return handleHttpResponse(HttpResponse.failure("No autorizado para consultar esta solicitud", {}, 403));
+    }
+
+    if (!employeeRequest.rhDirector || !employeeRequest.requestDetail?.id) {
       const response = HttpResponse.notFound(HttpMessages.employeeRequests.incompleteDataForPDF, {});
       return handleHttpResponse(response);
     }
@@ -35,6 +67,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       return handleHttpResponse(response);
     }
 
+    // Dirección registrada al crear la solicitud (no la adscripción actual).
+    const originalDirection = employeeRequest.requestDetail.direccion;
     const pdfData: RequestTemplateData = {
       folio: employeeRequest.folio,
       oficio: employeeRequest.oficio ?? "",
@@ -49,25 +83,25 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         curp: employeeRequest.employee.curp,
         employee_hiring:
           employeeRequest.employee.employee_hiring?.map((hiring) => ({
-            direccion: hiring.direccion
+            direccion: originalDirection
               ? {
-                  display_name: hiring.direccion.display_name,
-                  secretaria: hiring.direccion.secretaria
-                    ? {
-                        display_name: hiring.direccion.secretaria.display_name,
-                      }
-                    : undefined,
-                }
+                display_name: originalDirection.display_name,
+                secretaria: originalDirection.secretaria
+                  ? {
+                    display_name: originalDirection.secretaria.display_name,
+                  }
+                  : undefined,
+              }
               : undefined,
             employee_type: hiring.employee_type
               ? {
-                  display_name: hiring.employee_type.display_name,
-                }
+                display_name: hiring.employee_type.display_name,
+              }
               : undefined,
             category: hiring.category
               ? {
-                  display_name: hiring.category.display_name,
-                }
+                display_name: hiring.category.display_name,
+              }
               : undefined,
           })) || [],
         job_schedule_employee:
@@ -97,10 +131,12 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     };
     const response = HttpResponse.success(HttpMessages.employeeRequests.pdfDataObtainedSuccess, pdfData);
     return handleHttpResponse(response);
-  } catch (error: any) {
-    logger.error({ error: error.message, stack: error.stack });
+  } catch (error) {
+    logger.error({
+      error: error instanceof Error ? error.message : String(error),
+      stack: error instanceof Error ? error.stack : undefined,
+    });
     const response = HttpResponse.internalServerError(HttpMessages.employeeRequests.internalServerError, {
-      error: error.message,
       details: "Error al procesar datos para PDF",
     });
     return handleHttpResponse(response);

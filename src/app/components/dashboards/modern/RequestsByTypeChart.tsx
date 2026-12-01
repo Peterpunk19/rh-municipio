@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 const Chart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
 import { useTheme } from '@mui/material/styles';
+import type { Theme } from '@mui/material/styles';
 import {
   Grid,
   Stack,
@@ -29,6 +30,21 @@ interface Props {
   date: string;
   isLoading?: boolean;
   title?: string;
+}
+
+function getPaletteColor(theme: Theme, color?: string | null): string {
+  const key = color?.split(".")[0];
+
+  if (key && Object.prototype.hasOwnProperty.call(theme.palette, key)) {
+    const entry: unknown = theme.palette[key as keyof Theme["palette"]];
+
+    if (entry !== null && typeof entry === "object" &&
+      "main" in entry && typeof entry.main === "string") {
+      return entry.main;
+    }
+  }
+
+  return theme.palette.primary.main;
 }
 
 const RequestsByTypeChart = ({ date, isLoading, title }: Props) => {
@@ -76,7 +92,7 @@ const RequestsByTypeChart = ({ date, isLoading, title }: Props) => {
       },
     },
     colors: data.map(d =>
-      theme.palette?.[d.color?.split('.')[0]]?.main || theme.palette.primary.main
+      getPaletteColor(theme, d.color)
     ),
     tooltip: {
       y: {
@@ -143,8 +159,7 @@ const RequestsByTypeChart = ({ date, isLoading, title }: Props) => {
                       width: 9,
                       height: 9,
                       bgcolor:
-                        theme.palette?.[item.color?.split('.')[0]]?.main
-                        || theme.palette.primary.main,
+                        getPaletteColor(theme, item.color),
                     }}
                   />
                   <Typography variant="body2">

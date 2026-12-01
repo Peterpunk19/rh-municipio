@@ -2,6 +2,7 @@
 import React from "react";
 
 import { Card, CardHeader, CardContent, Divider } from "@mui/material";
+import type { JSX } from "react";
 
 type Props = {
   title?: string;

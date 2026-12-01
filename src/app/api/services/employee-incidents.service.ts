@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@prisma/client";
 import {
   IEmployeeIncident,
   IEmployeeIncidentFilters,
@@ -26,22 +27,47 @@ import { HttpMessages } from "@/common/response/messages";
 import { HttpResponse } from "@/common/response/model";
 import { getRoleValueById, validateDireccionAccess, validateIncidentDatesRange } from "@/common/utils";
 
-async function resolveSchedule({ employeeId, date, attendanceTypeId, tx }) {
+interface ResolveScheduleParams {
+  employeeId: number;
+  date: Date;
+  attendanceTypeId: number;
+  tx: Prisma.TransactionClient;
+}
+
+type ResolvedSchedule = Pick<
+  Prisma.EmployeeAttendanceCreateInput,
+  "job_schedule_calendar" | "job_schedule_employee"
+>;
+
+async function resolveSchedule({
+                                 employeeId,
+                                 date,
+                                 attendanceTypeId,
+                                 tx,
+                               }: ResolveScheduleParams): Promise<ResolvedSchedule> {
   const attendanceType = await tx.employeeAttendanceType.findUnique({
     where: { id: attendanceTypeId },
+    select: {
+      attendance: { select: { name: true } },
+    },
   });
 
   if (!attendanceType) return {};
 
   const jsDay = date.getDay() === 0 ? 7 : date.getDay(); // 0=sunday → 7
 
-  if (attendanceType.name === "intercalated") {
+  if (attendanceType.attendance?.name === "intercalated") {
+    // Trabajar con copias: el llamador reutiliza date para check_in.
+    const calendarStart = new Date(date.getTime());
+    calendarStart.setHours(0, 0, 0, 0);
+    const calendarEnd = new Date(date.getTime());
+    calendarEnd.setHours(23, 59, 59, 999);
     const calendar = await tx.jobScheduleCalendar.findFirst({
       where: {
         employee_id: employeeId,
         date: {
-          gte: new Date(date.setHours(0, 0, 0, 0)),
-          lte: new Date(date.setHours(23, 59, 59, 999)),
+          gte: calendarStart,
+          lte: calendarEnd,
         },
         active: true,
       },

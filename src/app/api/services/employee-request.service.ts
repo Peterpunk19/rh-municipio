@@ -362,12 +362,12 @@ export const EmployeeRequestService = {
       },
       resolvedBy: item.resolved_by
         ? {
-            id: item.resolved_by.id,
-            name: item.resolved_by.name,
-            paternalLastName: item.resolved_by.paternal_last_name,
-            maternalLastName: item.resolved_by.maternal_last_name,
-            fullName: `${item.resolved_by.name} ${item.resolved_by.paternal_last_name} ${item.resolved_by.maternal_last_name}`,
-          }
+          id: item.resolved_by.id,
+          name: item.resolved_by.name,
+          paternalLastName: item.resolved_by.paternal_last_name,
+          maternalLastName: item.resolved_by.maternal_last_name,
+          fullName: `${item.resolved_by.name} ${item.resolved_by.paternal_last_name} ${item.resolved_by.maternal_last_name}`,
+        }
         : null,
     }));
 
@@ -671,9 +671,9 @@ export const EmployeeRequestService = {
         rfc: employeeRequest.employee.rfc,
         curp: employeeRequest.employee.curp,
         publicOrganization:
-          employeeRequest.employee.employee_hiring[0].employee_ascriptions[0].direccion?.secretaria.display_name,
+        employeeRequest.employee.employee_hiring[0].employee_ascriptions[0].direccion?.secretaria.display_name,
         administrativeOrganization:
-          employeeRequest.employee.employee_hiring[0].employee_ascriptions[0].direccion?.display_name,
+        employeeRequest.employee.employee_hiring[0].employee_ascriptions[0].direccion?.display_name,
         category: employeeRequest.employee.employee_hiring[0].category?.display_name,
         employee_hiring: employeeRequest.employee.employee_hiring[0],
         employee_ascriptions: employeeRequest.employee.employee_hiring[0].employee_ascriptions[0],
@@ -747,6 +747,7 @@ export const EmployeeRequestService = {
             ? { ...employeeRequest.employee_request_detail[0].new_attendance }
             : null,
           start_date: employeeRequest.employee_request_detail[0].start_date,
+          start_at: employeeRequest.employee_request_detail[0].start_date,
         }),
         request_date: employeeRequest.request_date,
       },
@@ -795,11 +796,6 @@ export const EmployeeRequestService = {
       if (statusId === REQUEST_STATUS_ID.APROBADA) {
         const requestTypeId = employeeRequestFound.request.id;
         const employeeId = employeeRequestFound.employee.id;
-        const employeeHiringId = employeeRequestFound.employee.employee_hiring.id;
-        const ascriptionStartDate = employeeRequestFound.request_details.start_date;
-
-        const endDate = new Date(ascriptionStartDate);
-        endDate.setDate(endDate.getDate() - 1);
 
         switch (requestTypeId) {
           case REQUEST_TYPES.SCHEDULE:
@@ -857,88 +853,119 @@ export const EmployeeRequestService = {
             break;
 
           case REQUEST_TYPES.ADSCRIPTION:
-            if (employeeRequestFound.request_details?.new_direccion) {
-              const { new_direccion, new_location, new_attendance, start_at } = employeeRequestFound.request_details;
-              const now = new Date();
+            if (!employeeRequestFound.request_details?.new_direccion) {
+              throw new Error("La solicitud no contiene una dirección de destino");
+            }
+          {
+            const { new_direccion, new_location, new_attendance } = employeeRequestFound.request_details;
 
-              await tx.employeeAscriptions.updateMany({
+            // Consultar la contratación y la fecha persistidas dentro de la
+            // misma transacción; el DTO no garantiza esos campos.
+            const activeHirings = await tx.employeeHiring.findMany({
+              where: { employee_id: employeeId, active: true },
+              select: { id: true },
+              take: 2,
+            });
+            if (activeHirings.length !== 1) {
+              throw new Error("El empleado debe tener exactamente una contratación activa");
+            }
+            const employeeHiringId = activeHirings[0].id;
+            const details = await tx.employeeRequestDetail.findMany({
+              where: { employee_request_id: Number(requestId) },
+              select: { start_date: true },
+              take: 2,
+            });
+            const ascriptionStartDate = details[0]?.start_date;
+            if (
+              details.length !== 1 ||
+              !ascriptionStartDate ||
+              !Number.isFinite(ascriptionStartDate.getTime())
+            ) {
+              throw new Error("La solicitud no contiene una fecha de adscripción válida y única");
+            }
+
+            const endDate = new Date(ascriptionStartDate.getTime());
+            endDate.setUTCDate(endDate.getUTCDate() - 1);
+            const now = new Date();
+
+            await tx.employeeAscriptions.updateMany({
+              where: {
+                employee_id: employeeId,
+                active: true,
+              },
+              data: {
+                active: false,
+                end_date: endDate,
+                updated_at: now,
+              },
+            });
+
+            await tx.employeeAscriptions.create({
+              data: {
+                employee_id: employeeId,
+                employee_hiring_id: employeeHiringId,
+                direccion_id: new_direccion.id,
+                active: true,
+                start_date: ascriptionStartDate,
+                end_date: null,
+                created_by_id: approvedBy,
+                created_at: now,
+                updated_at: now,
+              },
+            });
+
+            if (new_location) {
+              await tx.employeeLocation.updateMany({
                 where: {
                   employee_id: employeeId,
                   active: true,
                 },
                 data: {
                   active: false,
-                  end_date: endDate,
                   updated_at: now,
+                  applied_at: now,
                 },
               });
 
-              await tx.employeeAscriptions.create({
+              await tx.employeeLocation.create({
                 data: {
                   employee_id: employeeId,
-                  employee_hiring_id: employeeHiringId,
-                  direccion_id: new_direccion.id,
+                  location_id: new_location.id,
                   active: true,
-                  start_date: ascriptionStartDate,
-                  end_date: null,
+                  created_by: approvedBy,
+                  created_at: now,
+                  updated_at: now,
+                  applied_at: now,
+                },
+              });
+            }
+
+            if (new_attendance) {
+              await tx.employeeAttendanceType.updateMany({
+                where: {
+                  employee_id: employeeId,
+                  active: true,
+                },
+                data: {
+                  active: false,
+                  updated_at: now,
+                  applied_at: now,
+                },
+              });
+
+              await tx.employeeAttendanceType.create({
+                data: {
+                  employee_id: employeeId,
+                  attendance_id: new_attendance.id,
+                  active: true,
                   created_by_id: approvedBy,
                   created_at: now,
                   updated_at: now,
+                  applied_at: now,
                 },
               });
-
-              if (new_location) {
-                await tx.employeeLocation.updateMany({
-                  where: {
-                    employee_id: employeeId,
-                    active: true,
-                  },
-                  data: {
-                    active: false,
-                    updated_at: now,
-                    applied_at: now,
-                  },
-                });
-
-                await tx.employeeLocation.create({
-                  data: {
-                    employee_id: employeeId,
-                    location_id: new_location.id,
-                    active: true,
-                    created_by: approvedBy,
-                    created_at: now,
-                    updated_at: now,
-                    applied_at: now,
-                  },
-                });
-              }
-
-              if (new_attendance) {
-                await tx.employeeAttendanceType.updateMany({
-                  where: {
-                    employee_id: employeeId,
-                    active: true,
-                  },
-                  data: {
-                    active: false,
-                    updated_at: now,
-                    applied_at: now,
-                  },
-                });
-
-                await tx.employeeAttendanceType.create({
-                  data: {
-                    employee_id: employeeId,
-                    attendance_id: new_attendance.id,
-                    active: true,
-                    created_by_id: approvedBy,
-                    created_at: now,
-                    updated_at: now,
-                    applied_at: now,
-                  },
-                });
-              }
             }
+          }
             break;
 
           case REQUEST_TYPES.LOCATION:
@@ -1287,31 +1314,31 @@ export const EmployeeRequestService = {
     if (needDestinationDirector.includes(employeeRequest.request.name)) {
       destinationDirector = requestDetail?.new_direccion?.id
         ? await prisma.administrativeOrganizationLeaders.findFirst({
-            where: {
-              direccion_id: requestDetail.new_direccion.id,
-              role_id: ROLES_ID_VALUES[ROLES.DIRECTOR],
-              active: true,
-              end_date: {
-                gte: employeeRequest.request_date,
-              },
-              start_date: {
-                lte: employeeRequest.request_date,
+          where: {
+            direccion_id: requestDetail.new_direccion.id,
+            role_id: ROLES_ID_VALUES[ROLES.DIRECTOR],
+            active: true,
+            end_date: {
+              gte: employeeRequest.request_date,
+            },
+            start_date: {
+              lte: employeeRequest.request_date,
+            },
+          },
+          select: {
+            employee: {
+              select: {
+                id: true,
+                name: true,
+                paternal_last_name: true,
+                maternal_last_name: true,
               },
             },
-            select: {
-              employee: {
-                select: {
-                  id: true,
-                  name: true,
-                  paternal_last_name: true,
-                  maternal_last_name: true,
-                },
-              },
-            },
-            orderBy: {
-              start_date: "desc",
-            },
-          })
+          },
+          orderBy: {
+            start_date: "desc",
+          },
+        })
         : null;
     }
 

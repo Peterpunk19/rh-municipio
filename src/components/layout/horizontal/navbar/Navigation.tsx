@@ -1,3 +1,5 @@
+"use client";
+
 import { Theme } from '@mui/material';
 import Box from '@mui/material/Box';
 import Container from '@mui/material/Container';
@@ -9,11 +11,13 @@ import { useSelector, useDispatch } from '@/store/hooks';
 import { toggleMobileSidebar } from '@/store/customizer/CustomizerSlice';
 import SidebarItems from '../../vertical/sidebar/SidebarItems';
 import { AppState } from '@/store/store';
+import { useCurrentUser } from '@/hooks/use-current-user';
 
 const Navigation = () => {
   const lgUp = useMediaQuery((theme: Theme) => theme.breakpoints.up('lg'));
   const customizer = useSelector((state: AppState) => state.customizer);
   const dispatch = useDispatch();
+  const { menuItems } = useCurrentUser();
 
   if (lgUp) {
     return (
@@ -55,7 +59,7 @@ const Navigation = () => {
       {/* ------------------------------------------- */}
       {/* Sidebar For Mobile */}
       {/* ------------------------------------------- */}
-      <SidebarItems />
+      <SidebarItems menuItems={menuItems} />
     </Drawer>
   );
 };
