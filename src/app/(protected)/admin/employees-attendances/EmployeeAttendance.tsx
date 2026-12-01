@@ -26,10 +26,10 @@ const BCrumb = [
 ];
 
 const EmployeesAttendances = ({
-  employeeData = null,
-  actionButtons = { downloadPdf: false, createAttendance: true },
-  showSearchBar,
-}: {
+                                employeeData = null,
+                                actionButtons = { downloadPdf: false, createAttendance: true },
+                                showSearchBar,
+                              }: {
   employeeData?: EmployeePageProps | null;
   actionButtons?: { downloadPdf: boolean; createAttendance: boolean };
   showSearchBar?: boolean;
@@ -92,18 +92,20 @@ const EmployeesAttendances = ({
 
   return (
     <PageContainer title="Asistencias de empleados" description="Asistencias de empleados">
-      {enableShowSearchBar && <Breadcrumb title={title} items={BCrumb} />}
-      <TableWithPagination
-        title=""
-        headCells={header}
-        items={items}
-        columnTypeConfig={columnTypeConfig}
-        filtersConfig={tableFiltersConfig}
-        entity={ENTITY}
-        emptyMessage={emptyMessage}
-        createLink={createLink}
-        showSearchBar={showSearchBar}
-      />
+      <>
+        {enableShowSearchBar && <Breadcrumb title={title} items={BCrumb} />}
+        <TableWithPagination
+          title=""
+          headCells={header}
+          items={items}
+          columnTypeConfig={columnTypeConfig}
+          filtersConfig={tableFiltersConfig}
+          entity={ENTITY}
+          emptyMessage={emptyMessage}
+          createLink={createLink}
+          showSearchBar={showSearchBar}
+        />
+      </>
     </PageContainer>
   );
 };

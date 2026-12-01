@@ -51,7 +51,7 @@ import { validateIncidentDays } from "@/services/incident-validation";
 import type { IResponse } from "@/utils/types";
 import IncidentDaysInfo from "@/components/customComponents/IncidentDaysInfo";
 import { HttpMessages } from "@/common/response/messages";
-import { getFirstDayMonthString, getMonthsBetween } from "@/common/utils";
+import { getFirstDayMonthString, getMonthsBetween, safeDateFromISO } from "@/common/utils";
 import { INCIDENT_TYPES_ID } from "@/common/constants/IncidentTypes";
 import { MiniMonthCalendar } from "@/components/customComponents/MiniMonthCalendar";
 import { SuccessActionDialog } from "@/components/customComponents/SuccessActionDialog";

@@ -83,7 +83,7 @@ export const EmployeeAttendanceService = {
       orderBy: { check_in: "desc" },
     });
 
-    if (!previousDayRecord) {
+    if (!previousDayRecord?.check_in) {
       return null;
     }
 
@@ -91,7 +91,7 @@ export const EmployeeAttendanceService = {
     const checkInDate = new Date(previousDayRecord.check_in);
     const diffHours = (dateTime.getTime() - checkInDate.getTime()) / (1000 * 60 * 60);
 
-    if (diffHours <= 12) {
+    if (diffHours >= 0 && diffHours <= 12) {
       return previousDayRecord;
     }
 
@@ -191,6 +191,11 @@ export const EmployeeAttendanceService = {
   },
 
   async createEmployeeAttendance(employeeAttendance: IEmployeeAttendance) {
+    const employeeId = Number(employeeAttendance.employeeId);
+    if (!Number.isSafeInteger(employeeId) || employeeId <= 0) {
+      throw new Error("Identificador de empleado inválido");
+    }
+
     return prisma.$transaction(async (tx) => {
       const createEmployeeAttendance = await tx.employeeAttendance.create({
         data: {
@@ -199,7 +204,7 @@ export const EmployeeAttendanceService = {
           active: employeeAttendance.active,
           description: employeeAttendance.description,
           employee: {
-            connect: { id: employeeAttendance.employeeId },
+            connect: { id: employeeId },
           },
           employee_ascriptions: {
             connect: { id: employeeAttendance.employeeAscriptionId },
@@ -485,14 +490,16 @@ export const EmployeeAttendanceService = {
       for (const ai of attendance.employee_attendance_incident ?? []) {
         const days = ai.employee_incident?.employee_incident_days ?? [];
         for (const day of days) {
-          const key = day.date.toISOString().slice(0, 10);
+          const key = `${attendance.employee_ascriptions.employee.id}:${day.date.toISOString().slice(0, 10)}`;
           incidentDayMap.set(key, day.percentage_salary);
         }
       }
     }
 
-    const data = attendances.map((item: any) => {
-      const dateKey = item.check_in ? item.check_in.toISOString().slice(0, 10) : null;
+    const data = attendances.map((item) => {
+      const dateKey = item.check_in
+        ? `${item.employee_ascriptions.employee.id}:${item.check_in.toISOString().slice(0, 10)}`
+        : null;
 
       const percentageSalary = dateKey ? (incidentDayMap.get(dateKey) ?? 100) : 100;
 
@@ -515,8 +522,8 @@ export const EmployeeAttendanceService = {
         location: {
           id: item.employee_location.location_id,
           active: item.employee_location.active,
-          name: item.employee_location.location.name,
-          display_name: item.employee_location.location.display_name,
+          name: item.employee_location.location?.name,
+          display_name: item.employee_location.location?.display_name,
         },
         type_attendance: item.employee_attendance_type.attendance,
         employee: {

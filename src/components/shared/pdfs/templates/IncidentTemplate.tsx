@@ -1,12 +1,20 @@
 import { formatDate } from "@/utils/formatter";
 import { Document, Page, Text, View, Image } from "@react-pdf/renderer";
 import { generateQRBase64 } from "@/utils/qr";
-import { IncidentData, INCIDENT_COMPONENTS } from "./incidents/types";
+import { INCIDENT_COMPONENTS } from "./incidents/types";
+import type { IncidentData, IncidentItemProps } from "./incidents/types";
 import { IncidentTypes } from "@/common/constants/IncidentTypes";
 import styles from "@/components/shared/pdfs/styles/IncidentStyle";
 
+const incidentComponents: Partial<Record<IncidentTypes, React.ComponentType<IncidentItemProps>>> = INCIDENT_COMPONENTS;
+
+type IncidentDirection = NonNullable<IncidentData["employee"]["employee_hiring"][number]["direccion"]>;
+
 interface IncidentTemplateProps {
   data: IncidentData & {
+    employee: IncidentData["employee"] & {
+      employee_ascriptions?: Array<{ direccion?: IncidentDirection | null; active?: boolean }> | null;
+    };
     signatory?: {
       name: string;
       role: string;
@@ -20,6 +28,28 @@ interface IncidentTemplateProps {
 }
 
 const IncidentTemplate: React.FC<IncidentTemplateProps> = ({ data, directorName }) => {
+  const incidentName = data.incident?.name;
+  const IncidentComponent = incidentName && Object.prototype.hasOwnProperty.call(incidentComponents, incidentName)
+    ? incidentComponents[incidentName]
+    : undefined;
+
+  if (!IncidentComponent) {
+    return (
+      <Document>
+        <Page size="A4" style={{ padding: 30 }}>
+          <Text style={{ fontSize: 14, fontWeight: "bold" }}>Formato de incidencia no disponible</Text>
+          <Text style={{ marginTop: 12 }}>Tipo: {data.incident?.display_name ?? "No identificado"}</Text>
+          <Text>Folio: {data.folio}</Text>
+          <Text style={{ marginTop: 12 }}>No se ha configurado un formato específico para esta incidencia. Este aviso no sustituye al formato oficial.</Text>
+        </Page>
+      </Document>
+    );
+  }
+
+  const ascriptions = data.employee.employee_ascriptions ?? [];
+  const ascription = ascriptions.find((item) => item.active === true) ?? ascriptions.find((item) => item.active === undefined);
+  const direction = ascription?.direccion ?? data.employee.employee_hiring?.[0]?.direccion;
+  const directionLabel = direction?.display_name ? `Dirección de ${direction.display_name}` : "No disponible";
   const qrData = JSON.stringify({
     oficio: data.oficio,
     empleado: data.employee?.name,
@@ -56,7 +86,7 @@ const IncidentTemplate: React.FC<IncidentTemplateProps> = ({ data, directorName 
               Secretaría y/o Dirección:{" "}
               <Text
                 style={{ textTransform: "uppercase" }}
-              >{`Dirección de ${data.employee.employee_hiring[0]?.direccion?.display_name}`}</Text>
+              >{directionLabel}</Text>
             </Text>
             <Text style={[styles.italic, { fontSize: 11 }]}>
               Fecha: {formatDate(data.created_at, "dd/MM/yyyy HH:mm")}
@@ -99,7 +129,7 @@ const IncidentTemplate: React.FC<IncidentTemplateProps> = ({ data, directorName 
           <View style={styles.row}>
             <Text
               style={[styles.cell, styles.center, styles.uppercase, styles.italic, styles.lastCell, { flex: 3 }]}
-            >{`Dirección de ${data.employee.employee_hiring[0]?.direccion?.display_name}`}</Text>
+            >{directionLabel}</Text>
           </View>
           <View style={styles.row}>
             <Text style={[styles.cell, styles.cellHeader, styles.lastCell, { flex: 3 }]}>SECRETARÍA</Text>
@@ -116,7 +146,7 @@ const IncidentTemplate: React.FC<IncidentTemplateProps> = ({ data, directorName 
                 { flex: 3 },
               ]}
             >
-              {data.employee.employee_hiring[0]?.direccion?.secretaria?.display_name}
+              {direction?.secretaria?.display_name ?? "No disponible"}
             </Text>
           </View>
         </View>
@@ -159,15 +189,7 @@ const IncidentTemplate: React.FC<IncidentTemplateProps> = ({ data, directorName 
 
         <Text style={styles.tableTitle}>DATOS DE LA INCIDENCIA</Text>
         <View style={styles.table}>
-          {(() => {
-            const incidentName = data.incident?.name as IncidentTypes;
-            const IncidentComponent =
-              incidentName && INCIDENT_COMPONENTS[incidentName]
-                ? INCIDENT_COMPONENTS[incidentName]
-                : INCIDENT_COMPONENTS[IncidentTypes.JUSTIFICACION_SALIDA];
-
-            return <IncidentComponent data={data} styles={styles} />;
-          })()}
+          <IncidentComponent data={data} styles={styles} />
 
           <View style={styles.row}>
             <Text style={[styles.cell, styles.cellHeader, styles.lastCell, { flex: 1 }]}>Justificación</Text>

@@ -6,7 +6,7 @@ import BulkCreateIncidentsForm from "./form/BulkCreateIncidentsForm";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { Card, CardContent, Alert, Typography } from "@mui/material";
 import { ROLES } from "@/common/constants/Roles";
-import { ExtendedUser } from "@/next-auth";
+import type { ExtendedUser } from "@/next-auth";
 
 const BCrumb = [
   {
@@ -23,7 +23,7 @@ export default function BulkCreatePage() {
   const { user } = useCurrentUser();
 
   const userRole = (user as ExtendedUser)?.role_name;
-  const hasPermission = userRole === ROLES.ADMIN || userRole === ROLES.SOPORTE;
+  const hasPermission = userRole === ROLES.ADMIN || userRole === ROLES.SOPORTE_NIVEL_1;
 
   if (!hasPermission) {
     return (
@@ -35,7 +35,7 @@ export default function BulkCreatePage() {
               No tienes permisos para crear incidencias masivas
             </Alert>
             <Typography variant="body2" color="text.secondary">
-              Esta función está disponible únicamente para usuarios con rol ADMIN o SOPORTE.
+              Esta función está disponible únicamente para usuarios con rol Administrador o Soporte Nivel 1.
             </Typography>
           </CardContent>
         </Card>

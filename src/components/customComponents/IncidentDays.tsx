@@ -3,11 +3,16 @@
 import React from "react";
 import { Grid2 as Grid, Typography, Divider, Paper, Chip } from "@mui/material";
 import Box from "@mui/material/Box";
-import { IEmployeeIncidentDetails } from "@/components/types/IEmployeeIncident";
+import type { IEmployeeIncidentDetails } from "@/components/types/IEmployeeIncident";
 import { formatDate } from "@/utils/formatter";
 import { INCIDENT_TYPES_ID } from "@/common/constants/IncidentTypes";
 import {MiniMonthCalendar} from "@/components/customComponents/MiniMonthCalendar";
 import {getMonthsBetween} from "@/common/utils";
+
+interface IncidentDay {
+  date: string;
+  percentage_salary?: number | null;
+}
 
 type Props = {
   data: IEmployeeIncidentDetails;
@@ -16,17 +21,20 @@ type Props = {
 const IncidentDays: React.FC<Props> = ({ data }) => {
   const { employee_incident_days, incident_id, start_date, end_date } = data;
 
-  const selectedDates = employee_incident_days.map((d) =>
+  // El contrato compartido actualmente infiere never[].
+  // El servicio devuelve date y percentage_salary por cada día.
+  const days: IncidentDay[] = employee_incident_days ?? [];
+  const selectedDates = days.map((d) =>
     new Date(d.date).toISOString().split("T")[0]
   );
   const startDate = new Date(start_date).toISOString().split("T")[0];
   const endDate = new Date(end_date).toISOString().split("T")[0];
 
-const groupDaysByPercentage = () => {
-    const groups: { [key: number]: any[] } = {};
+  const groupDaysByPercentage = () => {
+    const groups: Record<number, IncidentDay[]> = {};
 
-    employee_incident_days.forEach((item: any) => {
-      const percentage = item.percentage_salary || 0;
+    days.forEach((item) => {
+      const percentage = item.percentage_salary ?? 0;
       if (!groups[percentage]) {
         groups[percentage] = [];
       }
@@ -42,7 +50,7 @@ const groupDaysByPercentage = () => {
       }));
   };
 
-  const getColorByPercentage = (percentage: number) => {
+  const getColorByPercentage = (percentage: number): "success" | "info" | "warning" => {
     if (percentage === 100) return "success";
     if (percentage >= 50) return "info";
     return "warning";
@@ -68,7 +76,7 @@ const groupDaysByPercentage = () => {
           <Grid size={{ lg: 12, xs: 12 }}>
             {incident_id === INCIDENT_TYPES_ID.LICENCIA_MEDICA ? (
               <>
-                {percentageGroups.map((group, groupIndex) => (
+                {percentageGroups.map((group) => (
                   <Box key={`group-${group.percentage}`} mb={2}>
                     <Typography
                       variant="subtitle2"
@@ -78,11 +86,11 @@ const groupDaysByPercentage = () => {
                     >
                       {getLabelByPercentage(group.percentage)} ({group.days.length} días)
                     </Typography>
-                    {group.days.map((item: { date: string }, index: number) => (
+                    {group.days.map((item, index) => (
                       <Chip
                         key={`${group.percentage}-${index}`}
                         label={formatDate(item.date, "dd/MM/yyyy")}
-                        color={getColorByPercentage(group.percentage) as any}
+                        color={getColorByPercentage(group.percentage)}
                         variant="filled"
                         size="small"
                         sx={{ mr: 1, mb: 1 }}

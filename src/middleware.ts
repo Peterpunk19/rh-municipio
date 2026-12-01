@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
 import { auth } from "@/auth";
 import {
   publicRoutes,
   authRoutes,
-  apiAuthPrefix,
   apiPrefix,
   DEFAULT_ADMIN_REDIRECT,
   DEFAULT_EMPLOYEE_REDIRECT,
@@ -12,12 +12,25 @@ import {
 
 const ROLE_EMPLOYEE = "empleado";
 
-const excludedApiRoutes = ["/api/employee-attendance/bulk-import", "/api/employees/import"];
+// Estas integraciones deben autenticar y autorizar sus peticiones en el handler.
+const excludedApiRoutes = ["/api/employee-attendance/bulk-import"];
 
-export default auth(async (req) => {
+// Contrato mínimo de la petición que recibe el callback de auth de NextAuth.
+// No reemplaza la ampliación de Session/JWT ni la resolución del paquete.
+type AuthenticatedRequest = NextRequest & {
+  auth: {
+    user?: {
+      id?: string;
+      role_name?: string;
+      must_change_password?: boolean;
+    };
+  } | null;
+};
+
+export default auth(async (req: AuthenticatedRequest) => {
   const { pathname } = req.nextUrl;
   const session = req.auth;
-  const isLoggedIn = !!session;
+  const isLoggedIn = Boolean(session?.user?.id);
   const role = session?.user?.role_name;
 
   /* =========================
@@ -32,7 +45,11 @@ export default auth(async (req) => {
     return NextResponse.redirect(new URL("/login", req.url));
   }
 
-  if (pathname.startsWith(apiAuthPrefix)) {
+  if (
+    pathname === "/api/authentication/login" ||
+    pathname === "/api/authentication/signin" ||
+    pathname === "/api/auth" || pathname.startsWith("/api/auth/")
+  ) {
     return NextResponse.next();
   }
 
@@ -85,6 +102,10 @@ export default auth(async (req) => {
         return NextResponse.redirect(new URL(redirectTo, req.url));
       }
 
+      if (session?.user?.must_change_password) {
+        return NextResponse.redirect(new URL(CHANGE_PASSWORD_ROUTE, req.url));
+      }
+
       const redirectTo = role === ROLE_EMPLOYEE ? DEFAULT_EMPLOYEE_REDIRECT : DEFAULT_ADMIN_REDIRECT;
       return NextResponse.redirect(new URL(redirectTo, req.url));
     }
@@ -105,8 +126,9 @@ export default auth(async (req) => {
   }
 
   // --- RUTAS PRIVADAS ---
-  const isAdminRoute = pathname.startsWith("/admin");
-  const isEmployeeRoute = pathname.startsWith("/employee");
+  const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/") ||
+    pathname === "/help-center/admin" || pathname.startsWith("/help-center/admin/");
+  const isEmployeeRoute = pathname === "/employee" || pathname.startsWith("/employee/");
 
   if (!isLoggedIn && (isAdminRoute || isEmployeeRoute)) {
     return NextResponse.redirect(new URL("/login", req.url));

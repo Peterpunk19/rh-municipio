@@ -70,7 +70,11 @@ const RequestDetailModal = ({ id }: any) => {
       const result = await fetchCatalogData(`requests-status/permission-validation?request_id=${requestId}`);
       setRequestStatus(result.responseObject);
     } catch (error) {
-      logger.error("Error fetching request status:", error);
+      logger.error({
+        message: "Error fetching request status",
+        error: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+      });
       setRequestStatus([]);
     }
   };

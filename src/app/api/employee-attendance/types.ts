@@ -15,6 +15,7 @@ export type IEmployeeAttendanceBulkImport = {
   numberEmployee: string;
   isEntry: number;
   dateTime: string;
+  overrides?: Partial<IEmployeeAttendanceBulkImport[number]>
 }[];
 
 export interface IEmployeeAttendanceFilters {

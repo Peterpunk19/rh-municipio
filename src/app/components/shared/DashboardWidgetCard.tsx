@@ -4,6 +4,7 @@ import { Card, CardContent, Typography, Box, Stack } from '@mui/material';
 import { useSelector } from '@/store/hooks';
 import { AppState } from '@/store/store';
 import { IconGridDots } from '@tabler/icons-react';
+import type { JSX } from "react";
 
 type Props = {
   title: string;

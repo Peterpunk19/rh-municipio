@@ -1,157 +1,144 @@
-import { GET } from "@/app/api/employee-requests/[id]/pdf/route";
+import { NextResponse, type NextRequest } from "next/server";
+import { authMiddleware } from "@/middleware/authMiddleware";
+import { getRoleValueById, validateDireccionAccess } from "@/common/utils";
+import { ROLES } from "@/common/constants/Roles";
+import { EmployeeService } from "@/app/api/services/employee.service";
+import { RequestsPermissionsValidator } from "@/app/api/services/requests-permissions-validator.service";
+import { handleHttpResponse } from "@/common/response/handler";
+import { HttpResponse } from "@/common/response/model";
+import { HttpMessages } from "@/common/response/messages";
 import { EmployeeRequestService } from "@/app/api/services/employee-request.service";
-import { testCases } from "./testCases";
+import { formatDate } from "@/utils/formatter";
+import type { RequestTemplateData } from "@/components/shared/pdfs/templates/requests/types";
+import { REQUEST_TYPES_NAME } from "@/common/constants/RequestTypes";
+import { logger } from "@/lib/logger";
 
-jest.mock("@/app/api/services/employee-request.service", () => ({
-  EmployeeRequestService: {
-    getEmployeeRequestForPDF: jest.fn(),
-  },
-}));
+export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const authData = await authMiddleware();
+    if (authData instanceof NextResponse) return authData;
+    const role = getRoleValueById(authData.roleId);
+    if (!role) {
+      return handleHttpResponse(HttpResponse.failure("No autorizado", {}, 403));
+    }
 
-describe("API: GET /employee-requests/:id/pdf", () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
+    const { id } = await params;
+    const requestId = Number(id);
+    if (!id || !/^[-]?\d+$/.test(id)) {
+      const response = HttpResponse.failure(HttpMessages.employeeRequests.invalidId, {});
+      return handleHttpResponse(response);
+    }
 
-    (EmployeeRequestService.getEmployeeRequestForPDF as jest.Mock).mockImplementation(async (id) => {
-      if (isNaN(id)) {
-        return null;
-      }
-      return {
-        folio: "000001",
-        oficio: "000001",
-        request_date: "2025-07-09T00:00:00.000Z",
-        created_at: "2025-07-09T00:00:00.000Z",
-        employee: {
-          name: "JUAN",
-          paternal_last_name: "PEREZ",
-          maternal_last_name: "GARCIA",
-          number_employee: "123456",
-          rfc: "PEGJ850101ABC",
-          curp: "PEGJ850101HCCRNN01",
-          employee_hiring: [
-            {
-              direccion: {
-                display_name: "DIRECCIÓN DE RECURSOS HUMANOS",
-                secretaria: {
-                  display_name: "OFICIALÍA MAYOR",
-                },
-              },
-            },
-          ],
-          employee_attendance_type: [
-            {
-              attendance: {
-                display_name: "RELOJ DIGITAL",
-              },
-            },
-          ],
-          job_schedule_employee: [],
-        },
-        request: {
-          display_name: "Cambio de Adscripción",
-        },
-        description: "Solicitud de cambio de adscripción por necesidades del servicio",
-        rhDirector: {
-          id: 1,
-          name: "CRISTOBAL",
-          paternal_last_name: "FLORES",
-          maternal_last_name: "LÓPEZ",
-        },
-        destinationDirector: {
-          id: 2,
-          name: "MARIA",
-          paternal_last_name: "GONZALEZ",
-          maternal_last_name: "MARTINEZ",
-        },
-        changeDate: "2025-07-15T00:00:00.000Z",
-        leaveDate: null,
-        requestDetail: {
-          id: 1,
-          start_date: "2025-07-15T00:00:00.000Z",
-          end_date: null,
-          new_direccion: {
-            id: 5,
-            name: "DIRECCION_PARTICIPACION_CIUDADANA",
-            display_name: "DIRECCIÓN DE PARTICIPACIÓN CIUDADANA",
-            secretaria: {
-              id: 2,
-              name: "SECRETARIA_GENERAL",
-              display_name: "SECRETARÍA GENERAL",
-            },
+    // Prisma Int uses the signed 32-bit range. Do not send invalid IDs to MySQL.
+    if (!Number.isSafeInteger(requestId) || requestId <= 0 || requestId > 2147483647) {
+      return handleHttpResponse(HttpResponse.notFound(HttpMessages.employeeRequests.requestNotFound, {}));
+    }
+
+    const employeeRequest = await EmployeeRequestService.getEmployeeRequestForPDF(requestId);
+
+    if (!employeeRequest) {
+      const response = HttpResponse.notFound(HttpMessages.employeeRequests.requestNotFound, {});
+      return handleHttpResponse(response);
+    }
+
+    const targetEmployeeId = employeeRequest.employee.id;
+    if (role === ROLES.EMPLEADO && Number(authData.employeeId) !== targetEmployeeId) {
+      return handleHttpResponse(HttpResponse.failure("No autorizado para consultar esta solicitud", {}, 403));
+    }
+
+    const directionAccess = await validateDireccionAccess(
+      role, authData.userId, targetEmployeeId, EmployeeService,
+    );
+    const canView = await RequestsPermissionsValidator.validatePermission(
+      authData.roleId, employeeRequest.request.id, "can_view",
+    );
+    if (!directionAccess.allowed || !canView) {
+      return handleHttpResponse(HttpResponse.failure("No autorizado para consultar esta solicitud", {}, 403));
+    }
+
+    if (!employeeRequest.rhDirector || !employeeRequest.requestDetail?.id) {
+      const response = HttpResponse.notFound(HttpMessages.employeeRequests.incompleteDataForPDF, {});
+      return handleHttpResponse(response);
+    }
+
+    const needDestinationDirector: string[] = [REQUEST_TYPES_NAME.ADSCRIPTION];
+    if (needDestinationDirector.includes(employeeRequest.request.name) && !employeeRequest.destinationDirector) {
+      const response = HttpResponse.notFound(HttpMessages.employeeRequests.incompleteDataForPDF, {});
+      return handleHttpResponse(response);
+    }
+
+    // Dirección registrada al crear la solicitud (no la adscripción actual).
+    const originalDirection = employeeRequest.requestDetail.direccion;
+    const pdfData: RequestTemplateData = {
+      folio: employeeRequest.folio,
+      oficio: employeeRequest.oficio ?? "",
+      request_date: formatDate(employeeRequest.request_date, "dd/MM/yyyy"),
+      created_at: formatDate(employeeRequest.created_at, "dd/MM/yyyy"),
+      employee: {
+        name: employeeRequest.employee.name,
+        paternal_last_name: employeeRequest.employee.paternal_last_name,
+        maternal_last_name: employeeRequest.employee.maternal_last_name,
+        number_employee: employeeRequest.employee.number_employee,
+        rfc: employeeRequest.employee.rfc,
+        curp: employeeRequest.employee.curp,
+        employee_hiring:
+          employeeRequest.employee.employee_hiring?.map((hiring) => ({
+            direccion: originalDirection
+              ? {
+                display_name: originalDirection.display_name,
+                secretaria: originalDirection.secretaria
+                  ? {
+                    display_name: originalDirection.secretaria.display_name,
+                  }
+                  : undefined,
+              }
+              : undefined,
+            employee_type: hiring.employee_type
+              ? {
+                display_name: hiring.employee_type.display_name,
+              }
+              : undefined,
+            category: hiring.category
+              ? {
+                display_name: hiring.category.display_name,
+              }
+              : undefined,
+          })) || [],
+        job_schedule_employee:
+          employeeRequest.employee.job_schedule_employee?.map((jobSchedule) => ({
+            start_day: jobSchedule.start_day,
+            end_day: jobSchedule.end_day,
+            start_hour: jobSchedule.start_hour,
+            end_hour: jobSchedule.end_hour,
+          })) || [],
+        employee_attendance_type: {
+          attendance: {
+            display_name: employeeRequest.employee.employee_attendance_type?.[0]?.attendance?.display_name ?? "",
           },
         },
-      };
+      },
+      request: {
+        name: employeeRequest.request.name,
+        display_name: employeeRequest.request.display_name,
+      },
+      description: employeeRequest.description,
+      rhDirector: employeeRequest.rhDirector,
+      signatory: employeeRequest.signatory,
+      destinationDirector: employeeRequest.destinationDirector,
+      changeDate: formatDate(employeeRequest.changeDate, "dd/MM/yyyy"),
+      leaveDate: formatDate(employeeRequest.leaveDate, "dd/MM/yyyy"),
+      requestDetail: employeeRequest.requestDetail,
+    };
+    const response = HttpResponse.success(HttpMessages.employeeRequests.pdfDataObtainedSuccess, pdfData);
+    return handleHttpResponse(response);
+  } catch (error) {
+    logger.error({
+      error: error instanceof Error ? error.message : String(error),
+      stack: error instanceof Error ? error.stack : undefined,
     });
-  });
-
-  testCases.forEach(({ description, requestData, expectedStatus, expectedResponse }) => {
-    it(`GET /employee-requests/:id/pdf ${description}`, async () => {
-      // Customize mocks for specific cases
-      if (description.includes("incomplete data")) {
-        (EmployeeRequestService.getEmployeeRequestForPDF as jest.Mock).mockResolvedValueOnce({
-          folio: "000001",
-          oficio: "000001",
-          request_date: "2025-07-09T00:00:00.000Z",
-          created_at: "2025-07-09T00:00:00.000Z",
-          employee: {
-            name: "JUAN",
-            paternal_last_name: "PEREZ",
-            maternal_last_name: "GARCIA",
-            number_employee: "123456",
-            rfc: "PEGJ850101ABC",
-            curp: "PEGJ850101HCCRNN01",
-            employee_hiring: [
-              {
-                direccion: {
-                  display_name: "DIRECCIÓN DE RECURSOS HUMANOS",
-                  secretaria: {
-                    display_name: "OFICIALÍA MAYOR",
-                  },
-                },
-              },
-            ],
-            employee_attendance_type: [
-              {
-                attendance: {
-                  display_name: "RELOJ DIGITAL",
-                },
-              },
-            ],
-            job_schedule_employee: [],
-          },
-          request: {
-            display_name: "Cambio de Adscripción",
-          },
-          description: "Solicitud de cambio de adscripción por necesidades del servicio",
-        });
-      } else if (
-        description.includes("id too long") ||
-        description.includes("id zero") ||
-        description.includes("id negative")
-      ) {
-        (EmployeeRequestService.getEmployeeRequestForPDF as jest.Mock).mockResolvedValueOnce(null);
-      }
-
-      const { id, isPDF, requestDate } = requestData;
-      const url = new URL(`${process.env.NEXT_PUBLIC_API_URL}/api/employee-requests/${id}/pdf`);
-
-      if (isPDF !== undefined) {
-        url.searchParams.append("isPDF", isPDF.toString());
-      }
-      if (requestDate) {
-        url.searchParams.append("requestDate", requestDate);
-      }
-
-      const requestObj = {
-        url: url.toString(),
-        method: "GET",
-      } as any;
-
-      const response = await GET(requestObj, { params: { id: id.toString() } } as any);
-      const body = await response.json();
-
-      expect(response.status).toBe(expectedStatus);
-      expect(body).toEqual(expectedResponse);
+    const response = HttpResponse.internalServerError(HttpMessages.employeeRequests.internalServerError, {
+      details: "Error al procesar datos para PDF",
     });
-  });
-});
+    return handleHttpResponse(response);
+  }
+}

@@ -1,4 +1,4 @@
-import { Card, CardContent, Typography, Grid2 as Grid, Fade } from "@mui/material";
+import { Card, Typography, Grid2 as Grid, Fade } from "@mui/material";
 import Box from "@mui/material/Box";
 import Avatar from "@mui/material/Avatar";
 import Divider from "@mui/material/Divider";
@@ -18,6 +18,9 @@ interface IEmployee {
   trade_union_display_name: string;
   location_display_name: string;
   attendance_type_display_name: string;
+  antiguedad_years?: number | null;
+  antiguedad_months?: number | null;
+  antiguedad_days_residual?: number | null;
 }
 
 export function formatAntiguedadLabel(a: {
@@ -37,8 +40,24 @@ export function formatAntiguedadLabel(a: {
   return parts.join(" ");
 }
 
+function isValidSeniorityPart(value: number | null | undefined): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
 export const EmployeeDetailCard = ({ employee }: { employee: IEmployee | null }) => {
   if (!employee) return null;
+
+  const { antiguedad_years, antiguedad_months, antiguedad_days_residual } = employee;
+  const seniorityLabel =
+    isValidSeniorityPart(antiguedad_years) &&
+    isValidSeniorityPart(antiguedad_months) &&
+    isValidSeniorityPart(antiguedad_days_residual)
+      ? formatAntiguedadLabel({
+        antiguedadYears: antiguedad_years,
+        antiguedadMonths: antiguedad_months,
+        antiguedadDaysResidual: antiguedad_days_residual,
+      })
+      : "No disponible";
 
   const initials = employee.label
     .split(" ")
@@ -90,11 +109,7 @@ export const EmployeeDetailCard = ({ employee }: { employee: IEmployee | null })
                   }}
                 >
                   Antigüedad laboral:{" "}
-                  {formatAntiguedadLabel({
-                    antiguedadYears: employee.antiguedad_years,
-                    antiguedadMonths: employee.antiguedad_months,
-                    antiguedadDaysResidual: employee.antiguedad_days_residual,
-                  })}
+                  {seniorityLabel}
                 </Typography>
               </Box>
             </Box>

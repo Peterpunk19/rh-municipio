@@ -22,10 +22,10 @@ const BCrumb = [
 ];
 
 const EmployeesPayroll = ({
-  employeeData = null,
-  actionButtons = { downloadPdf: false, createAttendance: true },
-  showSearchBar,
-}: {
+                            employeeData = null,
+                            actionButtons = { downloadPdf: false, createAttendance: true },
+                            showSearchBar,
+                          }: {
   employeeData?: EmployeePageProps | null;
   actionButtons?: { downloadPdf: boolean; createAttendance: boolean };
   showSearchBar?: boolean;
@@ -64,18 +64,20 @@ const EmployeesPayroll = ({
 
   return (
     <PageContainer title="Nómina de empleados" description="Nómina de empleados">
-      {enableShowSearchBar && <Breadcrumb title={title} items={BCrumb} />}
-      <TableWithPagination
-        title=""
-        headCells={header}
-        items={items}
-        columnTypeConfig={columnTypeConfig}
-        filtersConfig={tableFiltersConfig}
-        entity={ENTITY}
-        emptyMessage={emptyMessage}
-        showSearchBar={showSearchBar}
-        border={true}
-      />
+      <>
+        {enableShowSearchBar && <Breadcrumb title={title} items={BCrumb} />}
+        <TableWithPagination
+          title=""
+          headCells={header}
+          items={items}
+          columnTypeConfig={columnTypeConfig}
+          filtersConfig={tableFiltersConfig}
+          entity={ENTITY}
+          emptyMessage={emptyMessage}
+          showSearchBar={showSearchBar}
+          border={true}
+        />
+      </>
     </PageContainer>
   );
 };

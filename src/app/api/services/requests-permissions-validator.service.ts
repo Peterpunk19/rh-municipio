@@ -20,8 +20,8 @@ export class RequestsPermissionsValidator {
       );
 
       return !!permission && permission.active === true;
-    } catch (error: any) {
-      logger.error("Error validating permission:", { roleId, requestId, permissionType, error: error.message });
+    } catch (error) {
+      logger.error({ message: "Error validating permission", roleId, requestId, permissionType, error: error instanceof Error ? error.message : String(error) });
       return false;
     }
   }
@@ -60,13 +60,14 @@ export class RequestsPermissionsValidator {
       }
 
       return await this.validatePermission(roleId, requestId, transition);
-    } catch (error: any) {
-      logger.error("Error validating status transition:", {
+    } catch (error) {
+      logger.error({
+        message: "Error validating status transition",
         roleId,
         requestId,
         currentStatus,
         targetStatus,
-        error: error.message,
+        error: error instanceof Error ? error.message : String(error),
       });
       return false;
     }

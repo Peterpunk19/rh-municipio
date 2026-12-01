@@ -1,48 +1,52 @@
 import { handleHttpResponse } from "@/common/response/handler";
 import { HttpResponse } from "@/common/response/model";
+import { prisma } from "@/lib/prisma";
+import { isEnabledTestEnvironment, notFound, requireActiveAdmin } from "@/lib/production-guards";
+import type { EmployeeAttendance } from "@prisma/client";
 import { EmployeeService } from "@/app/api/services/employee.service";
 import { HttpMessages } from "@/common/response/messages";
-import type { IEmployeeAttendance } from "@/app/api/employee-attendance/types";
 import { EmployeeAttendanceService } from "@/app/api/services/employee-attendance.service";
 import { EmployeeLocationService } from "@/app/api/services/employee-location.service";
 import { EmployeeAttendanceTypeService } from "@/app/api/services/employee-attendance-type.service";
-import { UserService } from "@/app/api/services/user.service";
 import { getRandomDate, getRandomElement } from "@/common/utils";
 import { StatusCodes } from "http-status-codes";
 import { logger } from "@/lib/logger";
 import { CatalogsService } from "@/app/api/services/catalogs.service";
-import type { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 
 export async function POST(request: NextRequest) {
+  // Este endpoint genera datos ficticios: no es una importación real de checadas.
+  if (!isEnabledTestEnvironment(process.env.ENABLE_TEST_ATTENDANCE_IMPORT)) return notFound();
+
   try {
+    const authResponse = await requireActiveAdmin();
+    if (authResponse instanceof NextResponse) return authResponse;
     const body = await request.json();
+    const createdEmployeesAttendance: EmployeeAttendance[] = [];
+    const createdById = authResponse.userId;
 
-    const createdEmployeesAttendance: IEmployeeAttendance[] = [];
+    const employeeId =
+      body.employee_id === undefined || body.employee_id === null || body.employee_id === ""
+        ? null
+        : Number(body.employee_id);
 
-    const LIMIT = 1;
-    const PAGE = 1;
-
-    const getUsers = await UserService.getUsersByParams({
-      limit: LIMIT,
-      page: PAGE,
-      active: true,
-    });
-
-    if (!getUsers?.users?.[0]?.id) {
-      const response = HttpResponse.failure(HttpMessages.user.notFoundCreator, {}, StatusCodes.NOT_FOUND);
-      return handleHttpResponse(response);
+    if (employeeId !== null && (!Number.isSafeInteger(employeeId) || employeeId < 1)) {
+      return NextResponse.json({ message: "ID de empleado inválido" }, { status: 400 });
     }
 
-    const createdById = getUsers.users[0].id;
-
-    const employees = await EmployeeService.getEmployeesByParams({
-      limit: 1000,
-      page: 1,
-      employee_id: body.employee_id || null,
-      active: true,
+    const employees = await prisma.employee.findMany({
+      where: { active: true, ...(employeeId === null ? {} : { id: employeeId }) },
+      orderBy: { id: "asc" },
+      take: 1000,
+      include: {
+        employee_location: { where: { active: true }, orderBy: { id: "desc" }, take: 1 },
+        employee_attendance_type: { where: { active: true }, orderBy: { id: "desc" }, take: 1 },
+        employee_hiring: { where: { active: true }, orderBy: { id: "desc" }, take: 1 },
+        employee_ascriptions: { where: { active: true }, orderBy: { id: "desc" }, take: 1 },
+      },
     });
 
-    if (!employees.data.length) {
+    if (!employees.length) {
       const response = HttpResponse.failure(HttpMessages.employeeAttendance.notFound, {
         data: [],
         total: 0,
@@ -70,13 +74,25 @@ export async function POST(request: NextRequest) {
     const fromDate = body.from ? new Date(body.from) : null;
     const toDate = body.to ? new Date(body.to) : null;
 
+    if (
+      (fromDate && Number.isNaN(fromDate.getTime())) ||
+      (toDate && Number.isNaN(toDate.getTime())) ||
+      Boolean(fromDate) !== Boolean(toDate) ||
+      (fromDate && toDate && fromDate > toDate)
+    ) {
+      return NextResponse.json({ message: "Rango de fechas inválido" }, { status: 400 });
+    }
+
+    if (fromDate && toDate && toDate.getTime() - fromDate.getTime() > 31 * 24 * 60 * 60 * 1000) {
+      return NextResponse.json({ message: "El rango de prueba no puede superar 31 días" }, { status: 400 });
+    }
     if (fromDate) fromDate.setHours(0, 0, 0, 0);
     if (toDate) toDate.setHours(0, 0, 0, 0);
 
     const workStartHour = 8;
     const workShiftLengthInHours = 8;
 
-    for (const employeeData of employees.data) {
+    for (const employeeData of employees) {
       let employeeLocationId: number;
 
       if (!employeeData.employee_location[0]?.id) {
@@ -109,9 +125,8 @@ export async function POST(request: NextRequest) {
         employeeAttendanceTypeId = employeeData.employee_attendance_type[0].id;
       }
 
-      let employeeHiringId: number;
       if (!employeeData.employee_hiring[0]?.id) {
-        const employeeHiring = await EmployeeService.createEmployeeHiring({
+        await EmployeeService.createEmployeeHiring({
           employeeId: employeeData.id,
           startJobDate: new Date().toISOString(),
           endJobDate: new Date().toISOString(),
@@ -119,14 +134,23 @@ export async function POST(request: NextRequest) {
           employeeTypeId: randomEmployeeType.id,
           direccionId: randomDireccion.id,
         });
-        employeeHiringId = employeeHiring.id;
-      } else {
-        employeeHiringId = employeeData.employee_hiring[0].id;
       }
 
-      let employeeAscriptionId = employeeData.employee_ascriptions[0].id;
+      // Volver a consultar: la contratación anterior pudo crear una nueva adscripción.
+      const ascription = await prisma.employeeAscriptions.findFirst({
+        where: { employee_id: employeeData.id, active: true },
+        orderBy: { id: "desc" },
+        select: { id: true },
+      });
 
-      const employeeAttendances: IEmployeeAttendance[] = [];
+      if (!ascription) {
+        return NextResponse.json(
+          { message: `El empleado ${employeeData.id} no tiene adscripción activa` },
+          { status: 409 },
+        );
+      }
+
+      const employeeAscriptionId = ascription.id;
 
       if (fromDate && toDate) {
         for (let date = new Date(fromDate); date <= toDate; date.setDate(date.getDate() + 1)) {
@@ -157,7 +181,7 @@ export async function POST(request: NextRequest) {
             return handleHttpResponse(response);
           }
 
-          employeeAttendances.push(attendance);
+          createdEmployeesAttendance.push(attendance);
         }
       } else {
         const randomBaseDate = new Date(getRandomDate(new Date("2025-01-01"), new Date()));
@@ -176,7 +200,7 @@ export async function POST(request: NextRequest) {
           checkIn: checkInDateTime.toISOString(),
           checkOut: checkOutDateTime.toISOString(),
           employeeId: employeeData.id,
-          employeeHiringId: employeeHiringId,
+          employeeAscriptionId: employeeAscriptionId,
           employeeLocationId: employeeLocationId,
           employeeAttendanceTypeId: employeeAttendanceTypeId,
           createdById: createdById,

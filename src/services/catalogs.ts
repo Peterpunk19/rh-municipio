@@ -1,6 +1,13 @@
 import http from "@/lib/http";
-import { logger } from "@/lib/logger";
-import type { IResponse, IResponseObject } from "@/utils/types";
+import type { IResponseObject } from "@/utils/types";
+
+export type IncidentStatus = NonNullable<IResponseObject["responseObject"]>[number] & {
+  total?: number | null;
+};
+
+export type IncidentStatusResponse = Omit<IResponseObject, "responseObject"> & {
+  responseObject: IncidentStatus[];
+};
 
 export const fetchGenderData = async (): Promise<IResponseObject | null> => {
   try {
@@ -170,12 +177,12 @@ export const fetchCatalogData = async (catalogName: string, params?: Record<stri
   }
 };
 
-export const fetchStatusIncidentsData = async (data: any): Promise<IResponseObject | null> => {
+export const fetchStatusIncidentsData = async (data: any): Promise<IncidentStatusResponse | null> => {
   try {
     const urlParams = new URLSearchParams(data).toString();
     const url = urlParams ? `/api/catalogs/incidents-status?${urlParams}` : "/api/catalogs/incidents-status";
 
-    const response = await http.get<IResponseObject>(url);
+    const response = await http.get<IncidentStatusResponse>(url);
     return response.data;
   } catch (error) {
     console.error(`Failed to fetch status incidents:`, error);

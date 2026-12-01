@@ -5,6 +5,7 @@ import CardHeader from '@mui/material/CardHeader';
 import Divider from '@mui/material/Divider';
 import { useSelector } from '@/store/hooks';
 import { AppState } from '@/store/store';
+import type { JSX } from "react";
 
 type Props = {
   title: string;

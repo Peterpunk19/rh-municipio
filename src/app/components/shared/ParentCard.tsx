@@ -4,12 +4,14 @@ import { useTheme } from "@mui/material/styles";
 import { Card, CardHeader, CardContent, Divider, Box } from "@mui/material";
 import { useSelector } from "@/store/hooks";
 import { AppState } from "@/store/store";
+import type { JSX } from "react";
+import type { ReactNode } from "react";
 
 type Props = {
   title: string;
   footer?: string | JSX.Element;
   codeModel?: JSX.Element | JSX.Element[];
-  children: JSX.Element;
+  children: ReactNode;
 };
 
 const ParentCard = ({ title, children, footer, codeModel }: Props) => {

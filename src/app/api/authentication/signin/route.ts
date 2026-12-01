@@ -7,6 +7,7 @@ import { StatusCodes } from "http-status-codes";
 import type { NextRequest } from "next/server";
 import { validateRequest } from "@/common/request/validateRequest";
 import type { IUser } from "@/app/api/users/interface";
+import { logger } from "@/lib/logger";
 
 export async function POST(request: NextRequest) {
   try {
@@ -36,11 +37,20 @@ export async function POST(request: NextRequest) {
     const response = HttpResponse.success(HttpMessages.user.loginSuccess, session);
     return handleHttpResponse(response);
   } catch (error) {
-    if (error?.type === "CredentialsSignin") {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "type" in error &&
+      error.type === "CredentialsSignin"
+    ) {
       const response = HttpResponse.failure(HttpMessages.user.invalidLogin, {}, StatusCodes.UNAUTHORIZED);
       return handleHttpResponse(response);
     }
-    const response = HttpResponse.internalServerError(HttpMessages.error.internalServerError, { error: error });
+    logger.error({
+      message: "Error al iniciar sesión",
+      error: error instanceof Error ? error.message : "Error desconocido",
+    });
+    const response = HttpResponse.internalServerError(HttpMessages.error.internalServerError, {});
 
     return handleHttpResponse(response);
   }

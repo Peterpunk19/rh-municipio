@@ -58,11 +58,11 @@ type CreateRequestFormProps = {
 };
 
 const CreateRequestForm = ({
-  selectedEmployee,
-  onSuccess,
-  onClose,
-  isSubmitting: externalSubmitting,
-}: CreateRequestFormProps) => {
+                             selectedEmployee,
+                             onSuccess,
+                             onClose,
+                             isSubmitting: externalSubmitting,
+                           }: CreateRequestFormProps) => {
   const dispatch = useDispatch<AppDispatch>();
   const { formData, currentJobSchedule, errors, employeeData } = useSelector(
     (state: RootState) => state.createEmployeeRequest,
@@ -208,6 +208,16 @@ const CreateRequestForm = ({
         {selectedEmployee && (
           <EmployeeDetailCard
             employee={{
+              full_name:
+                "full_name" in selectedEmployee && typeof selectedEmployee.full_name === "string"
+                  ? selectedEmployee.full_name
+                  : [
+                    "name" in selectedEmployee ? selectedEmployee.name : undefined,
+                    "paternal_last_name" in selectedEmployee ? selectedEmployee.paternal_last_name : undefined,
+                    "maternal_last_name" in selectedEmployee ? selectedEmployee.maternal_last_name : undefined,
+                  ]
+                    .filter((part): part is string => typeof part === "string" && part.trim().length > 0)
+                    .join(" "),
               label: (selectedEmployee as any).label || "",
               number_employee: selectedEmployee.number_employee || "",
               birthday: selectedEmployee.birthday ? String(selectedEmployee.birthday) : "",

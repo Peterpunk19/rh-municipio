@@ -7,7 +7,7 @@ const nextConfig = {
     serverExternalPackages: ["pino", "pino-pretty"],
 
     typescript: {
-        ignoreBuildErrors: true,
+        ignoreBuildErrors: false,
     },
 
     // 🔧 Desactivar optimización de imágenes (no usa sharp)

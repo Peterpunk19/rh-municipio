@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isEnabledTestEnvironment, notFound, requireActiveAdmin } from "@/lib/production-guards";
 import seedAL_Base from "@/app/api/employee-payroll/tests/seeds/scenarios/al_lv_base";
 import seedDC_LV_Inasistencia from "@/app/api/employee-payroll/tests/seeds/scenarios/dc_lv_inasistencia";
 import seedDC_LV_Asistencia from "@/app/api/employee-payroll/tests/seeds/scenarios/dc_lv_asistencia";
@@ -73,19 +74,13 @@ import { seedDC_IncapacidadMenor1Anio_30Dias } from "@/app/api/employee-payroll/
 import { seedIntercalated_IncapacidadMenor1Anio_30Dias } from "@/app/api/employee-payroll/tests/seeds/scenarios/intercalated_incapacidad_menor_1_30_dias";
 import { seedIntercalated_IncapacidadMenor1Anio_5Dias_PermisoSinGoce } from "@/app/api/employee-payroll/tests/seeds/scenarios/intercalated_incapacidad_menor_1_5_dias_permiso_sin_goce";
 
-const REQUIRED_SECRET = process.env.SEED_SECRET ?? "dev_secret";
-
-export async function GET(req: Request) {
+export async function POST() {
+  // Solo datos ficticios, nunca en producción ni contra una BD de operación.
+  if (!isEnabledTestEnvironment(process.env.ENABLE_TEST_PAYROLL_SEEDS)) return notFound();
   try {
-    // 1. Bloquear en producción sin token
-    if (process.env.NODE_ENV === "production") {
-      const headerSecret = req.headers.get("x-seed-secret");
-      if (headerSecret !== REQUIRED_SECRET) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-      }
-    }
+    const admin = await requireActiveAdmin();
+    if (admin instanceof NextResponse) return admin;
 
-    // 3. Ejecutar seeds
     console.log("🌱 Sembrando escenarios de nómina de prueba...");
 
     let numberEmployee = 173800;
@@ -177,6 +172,6 @@ export async function GET(req: Request) {
     });
   } catch (error: any) {
     console.error("Seed error:", error);
-    return NextResponse.json({ error: "Seed failed", details: error.message }, { status: 500 });
+    return NextResponse.json({ error: "Seed failed" }, { status: 500 });
   }
 }

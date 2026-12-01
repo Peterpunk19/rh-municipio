@@ -40,6 +40,13 @@ import CircularProgress from "@mui/material/CircularProgress";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { DateTimePicker } from "@mui/x-date-pickers/DateTimePicker";
 import { LocalizationProvider } from "@mui/x-date-pickers";
+import dayjs, { type Dayjs } from "dayjs";
+
+type AttendanceDateField = "checkIn" | "checkOut";
+
+function toPickerDate(value: string | null): Dayjs | null {
+  return value ? dayjs(value) : null;
+}
 
 const BCrumb = [
   {
@@ -58,6 +65,7 @@ const CreateEmployee = () => {
   const [isSuccess, setIsSuccess] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [openDialog, setOpenDialog] = useState(false);
+  const [dateErrors, setDateErrors] = useState<Partial<Record<AttendanceDateField, string>>>({});
   const router = useRouter();
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -65,28 +73,44 @@ const CreateEmployee = () => {
     dispatch(updateFormData({ field: name, value }));
   };
 
-  const handleChangeDateTime = (name: any, value: any) => {
-    dispatch(updateFormData({ field: name, value }));
+  const handleChangeDateTime = (name: AttendanceDateField, value: Dayjs | null, invalid = false) => {
+    if (invalid || (value !== null && !value.isValid())) {
+      setDateErrors((previous) => ({ ...previous, [name]: "Fecha y hora inválidas." }));
+      return;
+    }
+
+    setDateErrors((previous) => ({ ...previous, [name]: undefined }));
+    dispatch(updateFormData({ field: name, value: value?.toISOString() ?? null }));
   };
+
+  const hasInvalidDates = Boolean(
+    dateErrors.checkIn ||
+    dateErrors.checkOut ||
+    (formData.checkIn && !dayjs(formData.checkIn).isValid()) ||
+    (formData.checkOut && !dayjs(formData.checkOut).isValid())
+  );
 
   const handleSelectEmployee = async (employee: Employee) => {
     dispatch(resetForm());
+    setDateErrors({});
     dispatch(setSelectedEmployee(employee));
     dispatch(setEmployeeData(employee));
 
     if (employee?.id) {
-      dispatch(updateFormData({ field: "employeeId", value: employee.id }));
+      dispatch(updateFormData({ field: "employeeId", value: String(employee.id) }));
     } else {
       dispatch(updateFormData({ field: "employeeId", value: "" }));
     }
   };
 
-  const handleSubmit = async (event: any) => {
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (hasInvalidDates || isSubmitting) return;
     setOpenDialog(true);
   };
 
   const handleConfirm = async () => {
+    if (hasInvalidDates || isSubmitting) return;
     setIsSubmitting(true);
     dispatch(clearErrors());
     try {
@@ -112,6 +136,7 @@ const CreateEmployee = () => {
       setIsSuccess(true);
       setResponseMessage(response.message);
       dispatch(resetForm());
+      setDateErrors({});
       setTimeout(() => {
         router.push("/admin/employees-attendances");
       }, 3000);
@@ -146,7 +171,7 @@ const CreateEmployee = () => {
 
               <Grid2 size={{ xs: 12, md: 6 }}>
                 <FormControl fullWidth>
-                  <CustomFormLabel>Fecha de alta</CustomFormLabel>
+                  <CustomFormLabel>Fecha y hora de entrada</CustomFormLabel>
                   <LocalizationProvider dateAdapter={AdapterDayjs}>
                     <DateTimePicker
                       slotProps={{
@@ -164,18 +189,18 @@ const CreateEmployee = () => {
                           },
                         },
                       }}
-                      value={formData.checkIn || null}
-                      onChange={(newValue) => {
-                        handleChangeDateTime("checkIn", newValue);
+                      value={toPickerDate(formData.checkIn)}
+                      onChange={(newValue, context) => {
+                        handleChangeDateTime("checkIn", newValue, context.validationError != null);
                       }}
                     />
                   </LocalizationProvider>
-                  <CustomLabelError field={errors.checkIn} />
+                  <CustomLabelError field={dateErrors.checkIn || errors.checkIn} />
                 </FormControl>
               </Grid2>
               <Grid2 size={{ xs: 12, md: 6 }}>
                 <FormControl fullWidth>
-                  <CustomFormLabel>Fecha de baja</CustomFormLabel>
+                  <CustomFormLabel>Fecha y hora de salida</CustomFormLabel>
                   <LocalizationProvider dateAdapter={AdapterDayjs}>
                     <DateTimePicker
                       slotProps={{
@@ -193,13 +218,13 @@ const CreateEmployee = () => {
                           },
                         },
                       }}
-                      value={formData.checkOut || null}
-                      onChange={(newValue) => {
-                        handleChangeDateTime("checkOut", newValue);
+                      value={toPickerDate(formData.checkOut)}
+                      onChange={(newValue, context) => {
+                        handleChangeDateTime("checkOut", newValue, context.validationError != null);
                       }}
                     />
                   </LocalizationProvider>
-                  <CustomLabelError field={errors.checkOut} />
+                  <CustomLabelError field={dateErrors.checkOut || errors.checkOut} />
                 </FormControl>
               </Grid2>
 
@@ -229,7 +254,7 @@ const CreateEmployee = () => {
                     type="submit"
                     variant="contained"
                     color="primary"
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || hasInvalidDates}
                     sx={{ display: "flex" }}
                     startIcon={isSubmitting && <CircularProgress size={20} color="inherit" />}
                   >
@@ -262,7 +287,7 @@ const CreateEmployee = () => {
               <Button variant="text" onClick={handleCancel} color="error" disabled={isSubmitting}>
                 Cancelar
               </Button>
-              <Button onClick={handleConfirm} color="primary" autoFocus disabled={isSubmitting}>
+              <Button onClick={handleConfirm} color="primary" autoFocus disabled={isSubmitting || hasInvalidDates}>
                 Continuar
               </Button>
             </DialogActions>

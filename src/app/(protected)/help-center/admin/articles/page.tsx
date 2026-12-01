@@ -17,19 +17,21 @@ const ArticlesPage = () => {
   return (
     <Box>
       <PageContainer title="Centro de ayuda" description="this is Help Center page">
-        <Container maxWidth="xl">
-          <Breadcrumb title="Centro de ayuda" />
-        </Container>
-        <Box display="flex" flexDirection="column" height="100vh">
+        <>
           <Container maxWidth="xl">
-            <HelpCenterLayout
-              helpCategories={helpCategories}
-              selectedArticleId={selectedArticleId}
-              onArticleSelect={handleArticleSelect}
-              enableRouting={false}
-            />
+            <Breadcrumb title="Centro de ayuda" />
           </Container>
-        </Box>
+          <Box display="flex" flexDirection="column" height="100vh">
+            <Container maxWidth="xl">
+              <HelpCenterLayout
+                helpCategories={helpCategories}
+                selectedArticleId={selectedArticleId ?? undefined}
+                onArticleSelect={handleArticleSelect}
+                enableRouting={false}
+              />
+            </Container>
+          </Box>
+        </>
       </PageContainer>
     </Box>
   );

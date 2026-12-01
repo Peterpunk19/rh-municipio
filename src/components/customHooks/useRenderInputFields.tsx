@@ -1,4 +1,5 @@
 import React from "react";
+import { Typography } from "@mui/material";
 import CustomTextField from "@/app/components/forms/theme-elements/CustomTextField";
 import { formatToNumbersOnly, formatToUpperAlphaNum } from "@/common/utils";
 import CustomSelectField from "@/components/customFields/CustomSelectField";
@@ -44,9 +45,16 @@ export const useRenderInputFields = (formData: any, handleChange: (e: any) => vo
           />
         );
       case "select":
-        return <CustomSelectField field={field} handleChange={handleChange} />;
-      case "selectCategory":
-        return <CustomSelectCategoryField field={field} handleChange={handleChange} />;
+      case "selectCategory": {
+        const catalog = field.catalog?.trim();
+        if (!catalog) {
+          return <Typography color="error" variant="caption">Catálogo no configurado para este campo.</Typography>;
+        }
+        const selectField = { ...field, catalog };
+        return field.type === "selectCategory"
+          ? <CustomSelectCategoryField field={selectField} handleChange={handleChange} />
+          : <CustomSelectField field={selectField} handleChange={handleChange} />;
+      }
       default:
         return null;
     }

@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import dynamic from "next/dynamic";
 const Chart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
-import { useTheme } from '@mui/material/styles';
+import { useTheme, type Theme } from '@mui/material/styles';
 import { Grid2 as Grid, Stack, Typography, Avatar, Box } from '@mui/material';
 import { IconChecklist } from '@tabler/icons-react';
 
@@ -23,6 +23,17 @@ interface Props {
   date: string;           // 👈 YYYY-MM-DD
   isLoading?: boolean;
   title?: string;
+}
+
+function getPaletteColor(theme: Theme, color?: string | null): string {
+  const key = color?.split(".")[0];
+  if (key && Object.prototype.hasOwnProperty.call(theme.palette, key)) {
+    const entry: unknown = theme.palette[key as keyof Theme["palette"]];
+    if (entry !== null && typeof entry === "object" && "main" in entry && typeof entry.main === "string") {
+      return entry.main;
+    }
+  }
+  return theme.palette.primary.main;
 }
 
 const RequestsStatusChart = ({ date, isLoading, title }: Props) => {
@@ -45,12 +56,11 @@ const RequestsStatusChart = ({ date, isLoading, title }: Props) => {
     [data]
   );
 
-  console.log(data)
   const series = data.map(d => d.value);
   const labels = data.map(d => d.label);
 
   const colors = data.map(d =>
-    theme.palette?.[d.color]?.main || theme.palette.primary.main
+    getPaletteColor(theme, d.color)
   );
 
   const options: any = {
@@ -108,9 +118,7 @@ const RequestsStatusChart = ({ date, isLoading, title }: Props) => {
                   sx={{
                     width: 9,
                     height: 9,
-                    bgcolor:
-                      theme.palette?.[item.color]?.main
-                      || theme.palette.primary.main,
+                    bgcolor: getPaletteColor(theme, item.color),
                   }}
                 />
                 <Typography variant="subtitle2">

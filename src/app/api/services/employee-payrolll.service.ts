@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { buildWhereClause, getPaginationData } from "@/common/utils";
+import { getPaginationData } from "@/common/utils";
 import { IEmployeePayrollFilters } from "@/app/api/employee-payroll/types";
 
 import { Decimal } from "@prisma/client/runtime/library";
@@ -38,32 +38,65 @@ export const EmployeePayrollService = {
     const page = Number(filters.page);
     const offset = (page - 1) * limit;
 
-    const whereConditions = [];
+    if (
+      !Number.isSafeInteger(limit) || limit <= 0 ||
+      !Number.isSafeInteger(page) || page <= 0 ||
+      !Number.isSafeInteger(offset)
+    ) {
+      throw new Error("Paginación inválida");
+    }
+
+    const whereConditions: string[] = [];
+    const queryParams: (string | number)[] = [];
 
     if (filters.search && filters.search.trim() !== "") {
-      const search = filters.search.trim().replace(/'/g, "''");
+      const search = `%${filters.search.trim()}%`;
       whereConditions.push(`(
-        e.name LIKE '%${search}%' OR
-        e.paternal_last_name LIKE '%${search}%' OR
-        e.maternal_last_name LIKE '%${search}%' OR
-        CONCAT(e.name, ' ', e.paternal_last_name, ' ', e.maternal_last_name) LIKE '%${search}%' OR
-        e.number_employee LIKE '%${search}%' OR
-        e.curp LIKE '%${search}%' OR
-        e.rfc LIKE '%${search}%'
+        e.name LIKE ? OR
+        e.paternal_last_name LIKE ? OR
+        e.maternal_last_name LIKE ? OR
+        CONCAT(e.name, ' ', e.paternal_last_name, ' ', e.maternal_last_name) LIKE ? OR
+        e.number_employee LIKE ? OR
+        e.curp LIKE ? OR
+        e.rfc LIKE ?
       )`);
+      queryParams.push(search, search, search, search, search, search, search);
     }
 
-    if (filters.employeeId !== null) {
-      whereConditions.push(`e.id = ${filters.employeeId}`);
+    if (filters.employeeId != null) {
+      const employeeId = Number(filters.employeeId);
+      if (!Number.isSafeInteger(employeeId) || employeeId <= 0) {
+        throw new Error("Identificador de empleado inválido");
+      }
+      whereConditions.push("e.id = ?");
+      queryParams.push(employeeId);
     }
 
-    if (filters.direccionId !== null) {
-      whereConditions.push(`d.id = ${filters.direccionId}`);
+    if (filters.direccionId != null) {
+      const direccionId = Number(filters.direccionId);
+      if (!Number.isSafeInteger(direccionId) || direccionId <= 0) {
+        throw new Error("Identificador de dirección inválido");
+      }
+      whereConditions.push("d.id = ?");
+      queryParams.push(direccionId);
     }
 
-    if (filters.from !== null && filters.to !== null) {
-      whereConditions.push(
-        `DATE(ea.check_in) BETWEEN '${new Date(filters.from).toISOString().slice(0, 10)}' AND '${new Date(filters.to).toISOString().slice(0, 10)}'`,
+    const { from, to } = filters;
+    if (from || to) {
+      if (!from || !to) throw new Error("Debes indicar ambas fechas");
+      const fromDate = new Date(from);
+      const toDate = new Date(to);
+      if (
+        !Number.isFinite(fromDate.getTime()) ||
+        !Number.isFinite(toDate.getTime()) ||
+        fromDate.getTime() > toDate.getTime()
+      ) {
+        throw new Error("Rango de fechas inválido");
+      }
+      whereConditions.push("DATE(ea.check_in) BETWEEN ? AND ?");
+      queryParams.push(
+        fromDate.toISOString().slice(0, 10),
+        toDate.toISOString().slice(0, 10),
       );
     }
 
@@ -144,7 +177,7 @@ export const EmployeePayrollService = {
                 CAST(COUNT(DISTINCT CASE WHEN i.name = 'incapacidad' THEN eid.id END) AS SIGNED) AS incapacidad,
                 CAST(COUNT(DISTINCT CASE WHEN i.name = 'justificacion_entrada' THEN eid.id END) AS SIGNED) AS justificacion_entrada,
                 CAST(COUNT(DISTINCT CASE WHEN i.name = 'justificacion_salida' THEN eid.id END) AS SIGNED) AS justificacion_salida,
-                CAST(COUNT(DISTINCT CASE WHEN i.name = 'justificacion_reloj' THEN eid.id END) AS SIGNED) AS justificacion_entrada_salida,
+                CAST(COUNT(DISTINCT CASE WHEN i.name = 'justificacion_reloj' THEN eid.id END) AS SIGNED) AS justificacion_reloj,
                 CAST(COUNT(DISTINCT CASE WHEN i.name = 'lactancia' THEN eid.id END) AS SIGNED) AS lactancia,
                 CAST(COUNT(DISTINCT CASE WHEN i.name = 'paternidad' THEN eid.id END) AS SIGNED) AS paternidad,
                 CAST(COUNT(DISTINCT CASE WHEN i.name = 'permiso_especial' THEN eid.id END) AS SIGNED) AS permiso_especial,
@@ -164,13 +197,18 @@ export const EmployeePayrollService = {
             WHERE ei.incident_status_id = 2
             GROUP BY ei.employee_id
         ) AS registro_incidencias ON registro_incidencias.employee_id = e.id
-        ${whereSQL}
+            ${whereSQL}
         GROUP BY e.id
     `;
 
-    const total = await prisma.$queryRawUnsafe(query);
+    const total = await prisma.$queryRawUnsafe<unknown[]>(query, ...queryParams);
 
-    const result = await prisma.$queryRawUnsafe(`${query} LIMIT ${limit} OFFSET ${offset};`);
+    const result = await prisma.$queryRawUnsafe<unknown[]>(
+      `${query} ORDER BY e.id LIMIT ? OFFSET ?`,
+      ...queryParams,
+      limit,
+      offset,
+    );
 
     const pagination = await getPaginationData(total.length, limit, page);
 

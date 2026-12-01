@@ -27,7 +27,7 @@ const roles = [
   },
   {
     id: 7,
-    name: "admin_incidencia",
+    name: "admin_incidencias",
     display_name: "Administrador Incidencias",
     description:
       "Administrador Incidencias es el usuario que tiene acceso a todos los modulos de incidencias, asistencias, solicitudes y empleados",

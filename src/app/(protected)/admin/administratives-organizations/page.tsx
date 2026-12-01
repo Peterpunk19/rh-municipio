@@ -68,28 +68,30 @@ export default function AdministrativesOrganizations() {
   }
   return (
     <PageContainer title="Administrador de secretarías" description="Administrador de secretarías">
-      <Breadcrumb title="Administrador de secretarías" items={BCrumb} />
+      <>
+        <Breadcrumb title="Administrador de secretarías" items={BCrumb} />
 
-      {secretarias?.map((secretaria) => (
-        <Accordion
-          key={secretaria.id}
-          expanded={expanded === `panel-${secretaria.id}`}
-          onChange={(event, isExpanded) => setExpanded(isExpanded ? `panel-${secretaria.id}` : false)}
-        >
-          <AccordionSummary
-            expandIcon={expanded === `panel-${secretaria.id}` ? <VisibilityIcon /> : <VisibilityOffIcon />}
+        {secretarias?.map((secretaria) => (
+          <Accordion
+            key={secretaria.id}
+            expanded={expanded === `panel-${secretaria.id}`}
+            onChange={(event, isExpanded) => setExpanded(isExpanded ? `panel-${secretaria.id}` : false)}
           >
-            <Typography>{secretaria.display_name}</Typography>
-          </AccordionSummary>
-          <AccordionDetails>
-            <DireccionesList
-              secretaria={secretaria.display_name}
-              direcciones={secretaria.direcciones || []}
-              onUpdateDirector={updateDirector}
-            />
-          </AccordionDetails>
-        </Accordion>
-      ))}
+            <AccordionSummary
+              expandIcon={expanded === `panel-${secretaria.id}` ? <VisibilityIcon /> : <VisibilityOffIcon />}
+            >
+              <Typography>{secretaria.display_name}</Typography>
+            </AccordionSummary>
+            <AccordionDetails>
+              <DireccionesList
+                secretaria={secretaria.display_name}
+                direcciones={secretaria.direcciones || []}
+                onUpdateDirector={updateDirector}
+              />
+            </AccordionDetails>
+          </Accordion>
+        ))}
+      </>
     </PageContainer>
   );
 }

@@ -12,7 +12,7 @@ import { isRoleExcluded, ROLES } from "@/common/constants/Roles";
 import { CatalogsService } from "../../services/catalogs.service";
 import { authMiddleware } from "@/middleware/authMiddleware";
 import { NextResponse } from "next/server";
-import { AdministrativeOrganizationLeadersService } from "../../services/administrative-organization-leaders.service";
+import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 
 export async function POST(request: NextRequest) {
@@ -95,7 +95,15 @@ export async function POST(request: NextRequest) {
     const isEnlaceOrSubenlace = existingRole.name === ROLES.ENLACE || existingRole.name === ROLES.SUBENLACE;
 
     if (isEnlaceOrSubenlace) {
-      const existingSecretaria = await CatalogsService.getCatalogById("secretaria", body.secretaria_id!);
+      const secretariaId = Number(body.secretaria_id);
+      if (!Number.isSafeInteger(secretariaId) || secretariaId <= 0) {
+        return handleHttpResponse(
+          HttpResponse.failure(HttpMessages.administrativeOrganizations.secretariaNotFound, {
+            secretaria_id: body.secretaria_id,
+          }),
+        );
+      }
+      const existingSecretaria = await CatalogsService.getCatalogById("secretaria", secretariaId);
 
       if (!existingSecretaria) {
         const response = HttpResponse.failure(HttpMessages.administrativeOrganizations.secretariaNotFound, {
@@ -104,7 +112,12 @@ export async function POST(request: NextRequest) {
         return handleHttpResponse(response);
       }
 
-      const direccionesBySecretaria = await CatalogsService.getDirecciones(body.secretaria_id!);
+      // Validar pertenencia en la base de datos sin depender de la
+      // paginación o de la firma de filtros del catálogo.
+      const direccionesBySecretaria = await prisma.direccion.findMany({
+        where: { secretaria_id: secretariaId, active: true },
+        select: { id: true },
+      });
       const direccionesIds = direccionesBySecretaria.map((dir) => dir.id);
 
       const direccionesInvalidas = body.direcciones_ids?.filter((id) => !direccionesIds.includes(id));

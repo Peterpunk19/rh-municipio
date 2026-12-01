@@ -1,6 +1,9 @@
 import { createCalendarDay } from "@/app/api/employee-payroll/tests/seeds/helpers/createCalendar";
 import { createIncident } from "@/app/api/employee-payroll/tests/seeds/helpers/createIncident";
 import { createEmployeeSeed } from "@/app/api/employee-payroll/tests/seeds/helpers/createEmployee";
+import {
+  createCalendarDayFromHours
+} from "@/app/api/employee-payroll/tests/seeds/helpers/generateIntercalatedAttendances";
 
 /**
  * Intercalated — Inasistencia total en día laboral
@@ -25,5 +28,5 @@ export default async function seedIntercalated_InasistenciaTotalDiaLaboral(numbe
   };
 
   // Días esperados
-  await createCalendarDay(employee.id, "2025-12-04", jornada);
+  await createCalendarDayFromHours(employee.id, "2025-12-04", jornada);
 }

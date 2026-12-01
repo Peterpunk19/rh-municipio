@@ -13,7 +13,7 @@ const Tab = ({ displayData, title }: Props) => {
         {title}
       </Typography>
       {displayData.map((item, index) => (
-        <Grid container item xs={12} key={index}>
+        <Grid container size={12} key={index}>
           <Grid size={3}>
             <Typography
               variant="body1"

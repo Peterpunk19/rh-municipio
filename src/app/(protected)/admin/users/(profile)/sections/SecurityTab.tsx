@@ -48,10 +48,13 @@ const generateTemporaryPassword = (): string => {
 const SecurityTab = ({ userData }: SecurityTabProps) => {
   const { user } = useCurrentUser();
   // Check if current user is admin (role can be string "1" or number 1)
-  const isAdmin = Number(user?.role) === ROLES_ID_VALUES[ROLES.ADMIN];
-  const isViewingOwnProfile = user?.id === userData?.id?.toString();
+  const role = user && "role" in user ? user.role : undefined;
+  const isAdmin =
+    (typeof role === "string" || typeof role === "number") &&
+    Number(role) === ROLES_ID_VALUES[ROLES.ADMIN];
+  const isViewingOwnProfile = Boolean(user?.id && userData?.id != null && user.id === userData.id.toString());
   // Admin can reset password for non-admin users when not viewing own profile
-  const canResetPassword = isAdmin && !isViewingOwnProfile && userData?.role_id !== ROLES_ID_VALUES[ROLES.ADMIN];
+  const canResetPassword = Boolean(userData && isAdmin && !isViewingOwnProfile && userData.role_id !== ROLES_ID_VALUES[ROLES.ADMIN]);
   // Show change password only for viewing own profile
   const showChangePassword = isViewingOwnProfile;
 
@@ -93,7 +96,7 @@ const SecurityTab = ({ userData }: SecurityTabProps) => {
   };
 
   const handleResetPassword = async () => {
-    if (!userData?.id || !temporaryPassword) return;
+    if (!canResetPassword || !userData?.id || !temporaryPassword) return;
 
     // Validate password before sending
     const validationError = validateTempPassword(temporaryPassword);
@@ -169,6 +172,7 @@ const SecurityTab = ({ userData }: SecurityTabProps) => {
   };
 
   const handleChangePassword = async () => {
+    if (!showChangePassword) return;
     const errors: Record<string, string> = {};
 
     if (!currentPassword) {

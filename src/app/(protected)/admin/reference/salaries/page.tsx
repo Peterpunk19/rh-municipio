@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useCallback, useState, useRef, useMemo } from "react";
+import type { ComponentProps } from "react";
 import {
   Box,
   CircularProgress,
@@ -43,7 +44,7 @@ const BCrumb = [
   },
 ];
 
-export function MyCurrencyMX(props: any) {
+function MyCurrencyMX(props: any) {
   const { onChange, ...rest } = props;
   return (
     <NumericFormat
@@ -93,8 +94,16 @@ export default function Salaries() {
     (state: RootState) => state.filters.salaries || { values: {}, searchTerm: "" },
   );
 
-  const filtersConfig = useCallback(() => {
-    return getSalariesFiltersConfig(configYears, dispatch, selectedYear || currentYear, currentYear);
+  // El helper de filtros devuelve un literal ensanchado a string.
+  // Mantener el contrato del toolbar hasta tipar el helper en su propio archivo.
+  type SalaryFilters = NonNullable<ComponentProps<typeof EnhancedTableToolbar>["filters"]>;
+  const filtersConfig = useCallback((): SalaryFilters => {
+    return getSalariesFiltersConfig(configYears, dispatch, selectedYear || currentYear, currentYear).map(
+      (filter) => ({
+        ...filter,
+        type: filter.type as SalaryFilters[number]["type"],
+      }),
+    );
   }, [configYears, dispatch, selectedYear, currentYear]);
 
   const loadSalaries = useCallback(
@@ -279,9 +288,9 @@ export default function Salaries() {
         if (!isEditing) {
           return salaryValue !== null && salaryValue !== undefined
             ? new Intl.NumberFormat("es-MX", {
-                style: "currency",
-                currency: "MXN",
-              }).format(Number(salaryValue))
+              style: "currency",
+              currency: "MXN",
+            }).format(Number(salaryValue))
             : "N/A";
         }
 
@@ -290,8 +299,8 @@ export default function Salaries() {
             name={columnKey}
             control={control}
             render={({
-              field: { onChange, value, ref },
-            }: { field: { onChange: (value: any) => void; value: any; ref: React.Ref<any> } }) => (
+                       field: { onChange, value, ref },
+                     }: { field: { onChange: (value: any) => void; value: any; ref: React.Ref<any> } }) => (
               <MyCurrencyMX
                 customInput={Input}
                 value={value ?? ""}
@@ -318,67 +327,71 @@ export default function Salaries() {
 
   return (
     <PageContainer title={title}>
-      <Breadcrumb title={title} items={BCrumb} />
       <>
-        <AppAlert
-          severity="success"
-          title="¡Éxito!"
-          message={successMessage || ""}
-          open={!!successMessage}
-          onClose={() => setSuccessMessage(null)}
-        />
+        <Breadcrumb title={title} items={BCrumb} />
+        <>
+          <AppAlert
+            severity="success"
+            title="¡Éxito!"
+            message={successMessage || ""}
+            open={!!successMessage}
+            onClose={() => setSuccessMessage(null)}
+          />
 
-        <AppAlert
-          severity="error"
-          title="Error"
-          message={error || ""}
-          open={!!error}
-          onClose={() => dispatch(setError(null))}
-        />
-      </>
+          <AppAlert
+            severity="error"
+            title="Error"
+            message={error || ""}
+            open={!!error}
+            onClose={() => dispatch(setError(null))}
+          />
+        </>
 
-      <Paper sx={{ width: "100%", overflow: "hidden" }}>
-        {loading ? (
-          <Box display="flex" justifyContent="center" p={3}>
-            <CircularProgress />
-          </Box>
-        ) : (
-          <ParentCard entity="salaries">
-            <EnhancedTableToolbar key={selectedYear} filters={filtersConfig()} entity="salaries" />
-            <Box sx={{ width: "100%", overflow: "auto" }} ref={tableContainerRef}>
-              <EditableTable
-                columns={columns}
-                data={filteredData}
-                onSave={handleSave}
-                loading={loading}
-                uniqueId="id"
-                filtersConfig={filtersConfig}
-                entity="salaries"
-                emptyMessage={emptyMessage}
-                showSearchBar={true}
-                total={total}
-              />
+        <Paper sx={{ width: "100%", overflow: "hidden" }}>
+          {loading ? (
+            <Box display="flex" justifyContent="center" p={3}>
+              <CircularProgress />
             </Box>
-          </ParentCard>
-        )}
-      </Paper>
+          ) : (
+            <ParentCard entity="salaries">
+              <>
+                <EnhancedTableToolbar key={selectedYear} filters={filtersConfig()} entity="salaries" />
+                <Box sx={{ width: "100%", overflow: "auto" }} ref={tableContainerRef}>
+                  <EditableTable
+                    columns={columns}
+                    data={filteredData}
+                    onSave={handleSave}
+                    loading={loading}
+                    uniqueId="id"
+                    filtersConfig={filtersConfig}
+                    entity="salaries"
+                    emptyMessage={emptyMessage}
+                    showSearchBar={true}
+                    total={total}
+                  />
+                </Box>
+              </>
+            </ParentCard>
+          )}
+        </Paper>
 
-      <Dialog open={openDialog} maxWidth="sm" disableEscapeKeyDown>
-        <DialogTitle id="alert-dialog-title" variant="h5">
-          Confirmación
-        </DialogTitle>
-        <DialogContent>
-          <DialogContentText id="alert-dialog-description">¿Desea guardar los cambios de salario?</DialogContentText>
-        </DialogContent>
-        <DialogActions>
-          <Button variant="text" onClick={handleCancel} color="error">
-            Cancelar
-          </Button>
-          <Button onClick={handleConfirm} color="primary" autoFocus>
-            Continuar
-          </Button>
-        </DialogActions>
-      </Dialog>
+        <Dialog open={openDialog} maxWidth="sm" disableEscapeKeyDown>
+          <DialogTitle id="alert-dialog-title" variant="h5">
+            Confirmación
+          </DialogTitle>
+          <DialogContent>
+            <DialogContentText id="alert-dialog-description">¿Desea guardar los cambios de salario?</DialogContentText>
+          </DialogContent>
+          <DialogActions>
+            <Button variant="text" onClick={handleCancel} color="error">
+              Cancelar
+            </Button>
+            <Button onClick={handleConfirm} color="primary" autoFocus>
+              Continuar
+            </Button>
+          </DialogActions>
+        </Dialog>
+      </>
     </PageContainer>
   );
 }

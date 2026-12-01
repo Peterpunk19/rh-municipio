@@ -49,20 +49,21 @@ interface EditableTableProps<T> {
   emptyMessage: string;
   showSearchBar?: boolean;
   total: number;
-  page: number;
-  limit: number;
+  // Compatibilidad con las pantallas que paginan externamente.
+  page?: number;
+  limit?: number;
 }
 
 export const EditableTable = <T extends Record<string, any>>({
-  data,
-  columns,
-  onSave,
-  loading = false,
-  defaultValues = {},
-  validationSchema,
-  uniqueId = "id",
-  emptyMessage,
-}: EditableTableProps<T>) => {
+                                                               data,
+                                                               columns,
+                                                               onSave,
+                                                               loading = false,
+                                                               defaultValues = {},
+                                                               validationSchema,
+                                                               uniqueId = "id",
+                                                               emptyMessage,
+                                                             }: EditableTableProps<T>) => {
   const [editingId, setEditingId] = useState<string | number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 

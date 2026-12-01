@@ -9,6 +9,8 @@ import IconButton from "@mui/material/IconButton";
 import { IconFilter } from "@tabler/icons-react";
 import Tooltip from "@mui/material/Tooltip";
 import { updateFilterOpen } from "@/store/tables/FiltersSlice";
+import type { JSX } from "react";
+
 type Props = {
   entity: string;
   footer?: string | JSX.Element;

@@ -3,8 +3,22 @@
 import React from "react";
 import { Grid2 as Grid, Typography, Divider, Paper } from "@mui/material";
 import Box from "@mui/material/Box";
+import type { Theme } from "@mui/material/styles";
 import { formatDate } from "@/utils/formatter";
 import { generateUniqueKey } from "@/utils";
+
+function getStatusColor(theme: Theme, color: unknown): string {
+  if (typeof color === "string") {
+    const key = color.split(".")[0];
+    if (Object.prototype.hasOwnProperty.call(theme.palette, key)) {
+      const entry: unknown = theme.palette[key as keyof Theme["palette"]];
+      if (entry !== null && typeof entry === "object" && "main" in entry && typeof entry.main === "string") {
+        return entry.main;
+      }
+    }
+  }
+  return theme.palette.grey[500];
+}
 
 type Props = {
   data: {
@@ -37,28 +51,28 @@ const RequestStatusHistory: React.FC<Props> = ({ data }) => {
           </Grid>
           <Grid mt={2} size={{ lg: 12, xs: 12 }}>
             {data.employee_request_status?.map((row) => {
-                return (
-              <Box key={generateUniqueKey()} display="flex" alignItems="center">
-                <Box
-                  sx={{
-                    backgroundColor: (theme) =>
-                      theme.palette[row.request_status?.btn_color]?.main || theme.palette.grey[500],
-                    borderRadius: "100%",
-                    height: "10px",
-                    width: "10px",
-                  }}
-                />
-                <Box sx={{ ml: 1 }}>
-                  <Typography variant="body2" color="textSecondary">
-                    {formatDate(row.created_at, "dd/MM/yyyy HH:mm")}
-                  </Typography>
-                  <Typography variant="subtitle2" fontWeight={600} component="div">
-                    {`Solicitud ${row.request_status.display_name} por ${row.created_by.name} ${row.created_by.paternal_last_name} ${row.created_by.maternal_last_name}`}
-                  </Typography>
+              return (
+                <Box key={generateUniqueKey()} display="flex" alignItems="center">
+                  <Box
+                    sx={{
+                      backgroundColor: (theme) =>
+                        getStatusColor(theme, row.request_status?.btn_color),
+                      borderRadius: "100%",
+                      height: "10px",
+                      width: "10px",
+                    }}
+                  />
+                  <Box sx={{ ml: 1 }}>
+                    <Typography variant="body2" color="textSecondary">
+                      {formatDate(row.created_at, "dd/MM/yyyy HH:mm")}
+                    </Typography>
+                    <Typography variant="subtitle2" fontWeight={600} component="div">
+                      {`Solicitud ${row.request_status.display_name} por ${row.created_by.name} ${row.created_by.paternal_last_name} ${row.created_by.maternal_last_name}`}
+                    </Typography>
+                  </Box>
                 </Box>
-              </Box>
-            );
-              })}
+              );
+            })}
           </Grid>
         </Grid>
       </Box>

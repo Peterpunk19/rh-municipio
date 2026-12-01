@@ -1,10 +1,25 @@
 "use client";
 
 import React from "react";
-import { Grid2 as Grid, Typography, Divider, Paper, Stack } from "@mui/material";
+import { Typography, Divider, Paper, Stack } from "@mui/material";
 import Box from "@mui/material/Box";
-import { IEmployeeIncidentDetails } from "@/components/types/IEmployeeIncident";
+import type { IEmployeeIncidentDetails } from "@/components/types/IEmployeeIncident";
 import { formatDate } from "@/utils/formatter";
+import type { Theme } from "@mui/material/styles";
+
+function getStatusColor(theme: Theme, color: unknown): string {
+  if (typeof color === "string") {
+    const key = color.split(".")[0];
+    if (Object.prototype.hasOwnProperty.call(theme.palette, key)) {
+      const entry: unknown = theme.palette[key as keyof Theme["palette"]];
+      if (entry !== null && typeof entry === "object" &&
+        "main" in entry && typeof entry.main === "string") {
+        return entry.main;
+      }
+    }
+  }
+  return theme.palette.grey[500];
+}
 
 type Props = {
   data: IEmployeeIncidentDetails;
@@ -25,7 +40,7 @@ const IncidentStatusHistory: React.FC<Props> = ({ data }) => {
         {/* Timeline */}
         <Box sx={{ position: "relative"}}>
           <Stack spacing={2}>
-            {employee_incidents_status.map((row: any, index: number) => {
+            {employee_incidents_status.map((row: any) => {
               const fullName = `${row.created_by.name} ${row.created_by.paternal_last_name} ${row.created_by.maternal_last_name}`;
 
               return (
@@ -38,8 +53,7 @@ const IncidentStatusHistory: React.FC<Props> = ({ data }) => {
                       height: 12,
                       borderRadius: "50%",
                       backgroundColor: (theme) =>
-                        theme.palette[row.incident_status.btn_color]?.main ||
-                        theme.palette.grey[500],
+                        getStatusColor(theme, row.incident_status.btn_color),
                       zIndex: 1,
                     }}
                   />

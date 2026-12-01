@@ -1,18 +1,65 @@
-# Ignore node_modules directory
+# Dependencies
 node_modules/
 
-# Ignore log files
-*.log
-
-# Ignore macOS system files
-.DS_Store
-
-# Ignore compiled Python files
-*.pyc
-
-.idea/
+# Next.js and build output
 .next/
+out/
+dist/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment variables and secrets
 .env
+.env.*
+!.env.example
+!.env.docker.example
+!.env.production.example
+!.env.test.example
+
+# Logs
+*.log
+logs/
+
+# Temporary files and backups
+*.bak
+*.tmp
+*.swp
+RH-Municipio-*.zip
+typescript-errors*
+typescript-resolution*
+
+# Database backups
+backups/
+*.sql.gz
+*.dump
+
+# Zlink Sync credentials and sessions
+**/session.json
+**/zlink-session.json
+**/zlink-session.lock
+
+# Private keys
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Testing
+coverage/
+
+# IDE and editors
+.idea/
 .vscode/
-docker-compose.override.yml
 .cursor/
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Python
+*.pyc
+__pycache__/
+
+# Docker
+docker-compose.override.yml

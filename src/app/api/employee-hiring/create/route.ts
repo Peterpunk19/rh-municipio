@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
       categoryId: Number(body.categoryId),
       employeeTypeId: Number(body.employeeTypeId),
       direccionId: Number(body.direccionId),
-      userId: Number(authResponse.userId ?? authResponse.user?.id),
+      userId: authResponse.userId,
     });
 
     return handleHttpResponse(HttpResponse.success("Contrato creado correctamente", result));

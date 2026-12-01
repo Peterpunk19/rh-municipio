@@ -2,6 +2,7 @@
 import Card from '@mui/material/Card'
 import { useSelector } from '@/store/hooks';
 import { AppState } from '@/store/store';
+import type { JSX } from "react";
 
 type Props = {
   children: JSX.Element | JSX.Element[];

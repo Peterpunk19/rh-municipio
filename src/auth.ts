@@ -1,5 +1,4 @@
 import NextAuth from "next-auth";
-import type { JWT } from "next-auth/jwt";
 
 import authConfig from "@/auth.config";
 import { PrismaAdapter } from "@auth/prisma-adapter";
@@ -11,6 +10,7 @@ export const {
   signIn,
   signOut,
 } = NextAuth({
+  ...authConfig,
   pages: {
     signIn: "/login",
     error: "/error",
@@ -20,35 +20,36 @@ export const {
     async jwt({ token, user }) {
       if (user) {
         token.id = user.id;
-        token.employee_id = (user as any).employee_id;
+        token.employee_id = user.employee_id ?? "";
         token.name = user.name ?? "";
-        token.role = (user as any).role ?? "";
-        token.role_name = (user as any).role_name ?? "";
-        token.role_display_name = (user as any).role_display_name ?? "";
-        token.number_employee = (user as any).number_employee ?? "";
-        token.accessToken = (user as any).accessToken;
-        token.menuItems = (user as any).menuItems ?? [];
-        token.must_change_password = (user as any).must_change_password ?? false;
+        token.role = user.role ?? "";
+        token.role_name = user.role_name ?? "";
+        token.role_display_name = user.role_display_name ?? "";
+        token.number_employee = user.number_employee ?? "";
+        token.accessToken = user.accessToken;
+        token.menuItems = user.menuItems ?? [];
+        token.must_change_password = user.must_change_password ?? false;
         token.jwt = "JWT";
       }
 
       return token;
     },
-    async session({ session, token }: { session: any; token: JWT }) {
+    async session({ session, token }) {
       session.user = {
-        id: token.id as string,
-        employee_id: token.employee_id as string,
-        name: token.name as string,
-        role: token.role as string,
-        role_name: token.role_name as string,
-        role_display_name: token.role_display_name as string,
-        number_employee: token.number_employee as string,
-        must_change_password: token.must_change_password as boolean,
+        ...session.user,
+        id: token.id ?? token.sub ?? "",
+        employee_id: token.employee_id ?? "",
+        name: token.name ?? "",
+        role: token.role ?? "",
+        role_name: token.role_name ?? "",
+        role_display_name: token.role_display_name ?? "",
+        number_employee: token.number_employee ?? "",
+        must_change_password: token.must_change_password ?? false,
         session: "SESSION",
       };
 
-      session.accessToken = token.accessToken as string;
-      session.menuItems = token.menuItems as any[];
+      session.accessToken = token.accessToken ?? "";
+      session.menuItems = token.menuItems ?? [];
 
       return session;
     },
@@ -59,5 +60,4 @@ export const {
     strategy: "jwt",
     maxAge: 60 * 60 * 8,
   },
-  ...authConfig,
 });

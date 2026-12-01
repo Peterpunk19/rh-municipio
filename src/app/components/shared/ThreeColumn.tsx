@@ -1,7 +1,7 @@
 'use client'
 import React, { useState } from 'react';
 import { Button, Box, Drawer, useMediaQuery, Paper, Theme } from '@mui/material';
-
+import type { JSX } from "react";
 
 const drawerWidth = 240;
 const secdrawerWidth = 320;

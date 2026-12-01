@@ -3,6 +3,7 @@ import { useTheme } from '@mui/material/styles';
 import { Card, CardContent, Typography, Stack, Box } from '@mui/material';
 import { useSelector } from '@/store/hooks';
 import { AppState } from '@/store/store';
+import type { JSX } from "react";
 
 type Props = {
   title?: string;

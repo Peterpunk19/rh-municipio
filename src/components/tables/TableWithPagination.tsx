@@ -29,12 +29,24 @@ import {formatDate, getMonthName} from "@/utils/formatter";
 import {RowDetail} from "@/components/tables/RowDetail";
 import {RowSwitch} from "@/components/tables/RowSwitch";
 import {Chip} from "@mui/material";
-import {generateUniqueKey} from "@/utils";
 import ActiveFiltersChips from "@/components/tables/ActiveFiltersChips";
 
 interface TableItemBase {
-  id: number;
+  id: number | string;
 }
+
+// Las relaciones dependen del tipo de fila. No son obligatorias para todas las tablas.
+function readField(value: unknown, key: string): unknown {
+  if (typeof value !== "object" || value === null) return undefined;
+  if (!Object.prototype.hasOwnProperty.call(value, key)) return undefined;
+  return (value as Record<string, unknown>)[key];
+}
+
+function readString(value: unknown, key: string): string | undefined {
+  const field = readField(value, key);
+  return typeof field === "string" ? field : undefined;
+}
+
 
 interface TableProps<T extends TableItemBase> {
   title: string,
@@ -68,7 +80,7 @@ const TableWithPagination = <T extends TableItemBase>({
   const {page, limit, total} = useSelector((state: RootState) => state.pagination);
 
   React.useEffect(() => {
-    const maxPage = Math.ceil(total / limit);
+    const maxPage = Math.max(1, Math.ceil(total / Math.max(1, limit)));
     if (page > maxPage) {
       dispatch(updatePage(1));
     }
@@ -88,7 +100,7 @@ const TableWithPagination = <T extends TableItemBase>({
 
   const handleChangeRowsPerPage = (event: React.ChangeEvent<HTMLInputElement>) => {
     const selected = parseInt(event.target.value, 10);
-    const newLimit = selected === -1 ? total : selected;
+    const newLimit = selected === -1 ? Math.max(1, total) : selected;
     dispatch(updateLimit(newLimit));
     dispatch(updatePage(1));
   };
@@ -108,9 +120,13 @@ const TableWithPagination = <T extends TableItemBase>({
     }
 
     if (config.renderType === "switch" && config.switchConfig) {
+      // RowSwitch recibía un ID numérico. No enviar IDs inválidos a una mutación.
+      const switchId = typeof row.id === "number" ? row.id : Number(row.id);
+      if (!Number.isSafeInteger(switchId) || switchId <= 0) return null;
+
       return (
         <RowSwitch
-          id={row.id}
+          id={switchId}
           url={config.switchConfig.url}
           checked={value}
           entity={config.switchConfig.entity}
@@ -119,6 +135,13 @@ const TableWithPagination = <T extends TableItemBase>({
         />
       );
     }
+
+    const employeeIncident = readField(row, "employee_incident");
+    const attendanceIncident = readField(employeeIncident, "incident");
+    const showAttendanceTime = employeeIncident == null ||
+      Boolean(readField(attendanceIncident, "display_time_on_calendar"));
+    const statusName = readString(readField(row, "status_employee"), "name");
+    const incident = readField(row, "incident");
 
     switch (config.renderType) {
       case "date":
@@ -151,7 +174,7 @@ const TableWithPagination = <T extends TableItemBase>({
                 {formatDate(new Date(value as string), "dd/MM/yyyy")}
               </Typography>
             </Box>
-            {row?.employee_incident == null || row?.employee_incident?.incident?.display_time_on_calendar ? (
+            {showAttendanceTime ? (
               <Box display="flex" alignItems="center" gap={1}>
                 <IconClock size="14"/>
                 <Typography fontWeight={500} variant="body2">
@@ -171,7 +194,7 @@ const TableWithPagination = <T extends TableItemBase>({
                 {formatDate(new Date(value as string), "dd/MM/yyyy")}
               </Typography>
             </Box>
-            {row?.employee_incident == null || row?.employee_incident?.incident?.display_time_on_calendar ? (
+            {showAttendanceTime ? (
               <Box display="flex" alignItems="center" gap={1}>
                 <IconClock size="14"/>
                 <Typography fontWeight={500} variant="body2">
@@ -207,12 +230,13 @@ const TableWithPagination = <T extends TableItemBase>({
         );
 
       case "statusEmployee":
+        if (statusName === undefined) return null;
         return (
           <Box display="flex" justifyContent="center" alignItems="center" sx={{width: "100%"}}>
             <Box
               sx={{
                 backgroundColor:
-                  row.status_employee.name === "activo"
+                  statusName === "activo"
                     ? (theme) => theme.palette.success.main
                     : (theme) => theme.palette.error.main,
                 borderRadius: "100%",
@@ -227,8 +251,8 @@ const TableWithPagination = <T extends TableItemBase>({
         return (
           <Chip
             sx={{
-              bgcolor: row?.incident?.bgColorOnCalendar || "#fff",
-              color: row?.incident?.colorOnCalendar || "#FFF",
+              bgcolor: readString(incident, "bgColorOnCalendar") || "#fff",
+              color: readString(incident, "colorOnCalendar") || "#FFF",
               borderRadius: "10px",
               width: 100,
               fontSize: "13px",
@@ -264,7 +288,7 @@ const TableWithPagination = <T extends TableItemBase>({
         return <RowMenu row={row} redirectPath={redirectPath}/>;
 
       case "detail":
-        return <RowDetail onClick={() => onRowDetailClick?.(row.id)}/>;
+        return <RowDetail onClick={() => onRowDetailClick?.(String(row.id))}/>;
 
       default:
         return headCell.numeric ? (
@@ -280,96 +304,98 @@ const TableWithPagination = <T extends TableItemBase>({
   return (
     <Box>
       <ParentCard codeModel={createLink} entity={entity} showSearchBar={showSearchBar} hasFilters={hasFilters}>
-        <EnhancedTableToolbar
-          filters={filters.map((filter) => ({
-            key: filter.key,
-            label: filter.label,
-            type: filter.type,
-            gridSize: filter.gridSize,
-            options: filter.options || [],
-            value: selectedValues[filter.key],
-            onChange: (value: any) => {
-              dispatch(
-                updateFilter({
-                  entity: entity,
-                  key: filter.key,
-                  value: value,
-                }),
-              );
-              handleFilterChange(filter.key, value);
-            },
-          }))}
-          entity={entity}
-        />
+        <>
+          <EnhancedTableToolbar
+            filters={filters.map((filter) => ({
+              key: filter.key,
+              label: filter.label,
+              type: filter.type,
+              gridSize: filter.gridSize,
+              options: filter.options || [],
+              value: selectedValues[filter.key],
+              onChange: (value: any) => {
+                dispatch(
+                  updateFilter({
+                    entity: entity,
+                    key: filter.key,
+                    value: value,
+                  }),
+                );
+                handleFilterChange(filter.key, value);
+              },
+            }))}
+            entity={entity}
+          />
 
-        {!filterOpen && <ActiveFiltersChips entity={entity} filters={filters}/>}
+          {!filterOpen && <ActiveFiltersChips entity={entity} filters={filters}/>}
 
-        {children}
-        <Paper sx={{mt: 1}}>
-          <TableContainer>
-            <Table
-              sx={{
-                minWidth: 750,
-                borderRadius: 4,
-                "& td, & th": {
-                  border: border ? "1px solid rgba(224, 224, 224, 1)" : "", // color del divider MUI
-                }
-              }}
-              aria-labelledby="tableTitle"
-              size={"medium"}
-            >
-              <EnhancedTableHead headCells={headCells}/>
-              <TableBody>
-                {items &&
-                  items.map((row: any) => {
-                    return (
-                      <TableRow hover tabIndex={-1} key={generateUniqueKey()}>
-                        {headCells.map((headCell) => (
-                          <TableCell
-                            key={headCell.id}
-                            align={headCell.numeric ? "right" : "left"}
-                            padding={headCell.disablePadding ? "none" : "normal"}
-                          >
-                            <DynamicCell row={row} headCell={headCell}/>
-                          </TableCell>
-                        ))}
-                      </TableRow>
-                    );
-                  })}
-
-                {emptyMessage && items && items.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={headCells.length} style={{width: "100%"}}>
-                      <div className="w-full min-h-[200px] flex justify-center items-center">
-                        <h3>{emptyMessage}</h3>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </TableContainer>
-          <Box display="flex" alignItems="center" justifyContent="center">
-            <Box p={2} sx={{width: "50%"}}>
-              Total: {total}
-            </Box>
-            <Box p={2} sx={{width: "50%"}}>
-              <TablePagination
-                rowsPerPageOptions={[10, 20, 50, 100, 200, {label: "Ver todo", value: -1}]}
-                component="div"
-                count={total}
-                rowsPerPage={limit}
-                page={total === 0 ? 0 : Math.min(page - 1, Math.ceil(total / limit) - 1)}
-                onPageChange={(event, newPage) => {
-                  dispatch(updatePage(newPage + 1));
+          {children}
+          <Paper sx={{mt: 1}}>
+            <TableContainer>
+              <Table
+                sx={{
+                  minWidth: 750,
+                  borderRadius: 4,
+                  "& td, & th": {
+                    border: border ? "1px solid rgba(224, 224, 224, 1)" : "", // color del divider MUI
+                  }
                 }}
-                onRowsPerPageChange={handleChangeRowsPerPage}
-                labelRowsPerPage="Registros por página"
-                labelDisplayedRows={labelDisplayedRows}
-              />
+                aria-labelledby="tableTitle"
+                size={"medium"}
+              >
+                <EnhancedTableHead headCells={headCells}/>
+                <TableBody>
+                  {items &&
+                    items.map((row) => {
+                      return (
+                        <TableRow hover tabIndex={-1} key={String(row.id)}>
+                          {headCells.map((headCell) => (
+                            <TableCell
+                              key={headCell.id}
+                              align={headCell.numeric ? "right" : "left"}
+                              padding={headCell.disablePadding ? "none" : "normal"}
+                            >
+                              <DynamicCell row={row} headCell={headCell}/>
+                            </TableCell>
+                          ))}
+                        </TableRow>
+                      );
+                    })}
+
+                  {emptyMessage && items && items.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={headCells.length} style={{width: "100%"}}>
+                        <div className="w-full min-h-[200px] flex justify-center items-center">
+                          <h3>{emptyMessage}</h3>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </TableContainer>
+            <Box display="flex" alignItems="center" justifyContent="center">
+              <Box p={2} sx={{width: "50%"}}>
+                Total: {total}
+              </Box>
+              <Box p={2} sx={{width: "50%"}}>
+                <TablePagination
+                  rowsPerPageOptions={[10, 20, 50, 100, 200, {label: "Ver todo", value: -1}]}
+                  component="div"
+                  count={total}
+                  rowsPerPage={limit}
+                  page={total === 0 ? 0 : Math.min(page - 1, Math.ceil(total / limit) - 1)}
+                  onPageChange={(event, newPage) => {
+                    dispatch(updatePage(newPage + 1));
+                  }}
+                  onRowsPerPageChange={handleChangeRowsPerPage}
+                  labelRowsPerPage="Registros por página"
+                  labelDisplayedRows={labelDisplayedRows}
+                />
+              </Box>
             </Box>
-          </Box>
-        </Paper>
+          </Paper>
+        </>
       </ParentCard>
     </Box>
   );

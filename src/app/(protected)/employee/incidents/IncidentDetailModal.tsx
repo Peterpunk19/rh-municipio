@@ -35,6 +35,21 @@ import CustomSelect from "@/app/components/forms/theme-elements/CustomSelect";
 import { generateUniqueKey } from "@/utils";
 import { fetchCatalogData } from "@/services/catalogs";
 
+interface IncidentStatusOption {
+  id: string | number;
+  display_name: string;
+}
+
+function isIncidentStatusOption(value: unknown): value is IncidentStatusOption {
+  if (value === null || typeof value !== "object") return false;
+  return (
+    "id" in value &&
+    (typeof value.id === "string" || typeof value.id === "number") &&
+    "display_name" in value &&
+    typeof value.display_name === "string"
+  );
+}
+
 const IncidentDetailModal = ({ id }: any) => {
   const [loading, setLoading] = useState(false);
   const [employeeIncidentData, setEmployeeIncidentData] = useState<any>(null);
@@ -46,7 +61,7 @@ const IncidentDetailModal = ({ id }: any) => {
   const [data, setData] = useState<any>({
     id: id,
   });
-  const [incidentStatus, setIncidentStatus] = useState<any>([]);
+  const [incidentStatus, setIncidentStatus] = useState<IncidentStatusOption[]>([]);
 
   const fetchEmployeeIncidentById = (id: any) => {
     try {
@@ -90,7 +105,8 @@ const IncidentDetailModal = ({ id }: any) => {
     try {
       const result = await fetchCatalogData(`incidents-status/permission-validation?incident_id=${incidentId}`);
 
-      setIncidentStatus(result.responseObject);
+      const options: unknown = result?.responseObject;
+      setIncidentStatus(Array.isArray(options) ? options.filter(isIncidentStatusOption) : []);
     } catch (error) {
       console.error("Error fetching incident status:", error);
       setIncidentStatus([]);
@@ -163,7 +179,7 @@ const IncidentDetailModal = ({ id }: any) => {
                       Cambiar estatus de incidencia
                     </MenuItem>
                     {incidentStatus.map((item) => (
-                      <MenuItem key={generateUniqueKey()} value={item.id}>
+                      <MenuItem key={item.id} value={item.id}>
                         {item.display_name}
                       </MenuItem>
                     ))}
