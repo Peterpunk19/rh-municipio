@@ -1,3 +1,5 @@
+import { prisma } from "@/lib/prisma";
+
 export const getDays = async () => {
   try {
     const days = await prisma.day.findMany({

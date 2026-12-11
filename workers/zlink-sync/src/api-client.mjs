@@ -106,4 +106,39 @@ export class ZlinkApi {
     }
     return json.result;
   }
+
+  async devices(session, page = 1, pageSize = 10) {
+    const path = "/zlink-api/v1.0/zlink/customer/dcc/device/list";
+
+    const json = await this.request(path, {
+      method: "POST",
+      session,
+      retries: this.config.retries,
+      body: {
+        hideLoading: true,
+        pageNumber: page,
+        pageSize,
+        deviceType: null,
+        current: page
+      }
+    });
+
+    if (
+        json.code !== "DMSI0000" ||
+        !Array.isArray(json.data?.devices)
+    ) {
+      throw new ApiError("Error al consultar dispositivos", {
+        code: json.code,
+        method: "POST",
+        path
+      });
+    }
+
+    return {
+      devices: json.data.devices,
+      totalCount: json.data.totalCount,
+      currentPage: json.data.currentPage,
+      totalPages: json.data.totalPages
+    };
+  }
 }

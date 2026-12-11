@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@prisma/client";
+import { attendanceBoundsForInstant, attendanceFilterBounds, attendanceDayKey } from "@/utils/attendance-timezone";
 import type { IEmployeeAttendance, IEmployeeAttendanceFilters } from "@/app/api/employee-attendance/types";
 import { buildWhereClause, getPaginationData } from "@/common/utils";
 
@@ -13,14 +15,10 @@ export const EmployeeAttendanceService = {
     });
   },
 
-  async findMatchingRecordForCheckIn(numberEmployee: string, dateTime: Date) {
-    const startOfDay = new Date(dateTime);
-    startOfDay.setHours(0, 0, 0, 0);
+  async findMatchingRecordForCheckIn(numberEmployee: string, dateTime: Date, client: Prisma.TransactionClient = prisma) {
+    const { start: startOfDay, end: endOfDay } = attendanceBoundsForInstant(dateTime);
 
-    const endOfDay = new Date(dateTime);
-    endOfDay.setHours(23, 59, 59, 999);
-
-    return prisma.employeeAttendance.findFirst({
+    return client.employeeAttendance.findFirst({
       where: {
         employee_ascriptions: {
           employee: { number_employee: numberEmployee },
@@ -35,15 +33,11 @@ export const EmployeeAttendanceService = {
     });
   },
 
-  async findMatchingRecordForCheckOut(numberEmployee: string, dateTime: Date) {
-    const startOfDay = new Date(dateTime);
-    startOfDay.setHours(0, 0, 0, 0);
-
-    const endOfDay = new Date(dateTime);
-    endOfDay.setHours(23, 59, 59, 999);
+  async findMatchingRecordForCheckOut(numberEmployee: string, dateTime: Date, client: Prisma.TransactionClient = prisma) {
+    const { start: startOfDay, end: endOfDay } = attendanceBoundsForInstant(dateTime);
 
     // 1️⃣ Buscar entrada del MISMO día
-    const sameDayRecord = await prisma.employeeAttendance.findFirst({
+    const sameDayRecord = await client.employeeAttendance.findFirst({
       where: {
         employee_ascriptions: {
           employee: { number_employee: numberEmployee },
@@ -62,14 +56,9 @@ export const EmployeeAttendanceService = {
     }
 
     // 2️⃣ Buscar entrada del DÍA ANTERIOR
-    const prevDayStart = new Date(startOfDay);
-    prevDayStart.setDate(prevDayStart.getDate() - 1);
-    prevDayStart.setHours(0, 0, 0, 0);
+    const { start: prevDayStart, end: prevDayEnd } = attendanceBoundsForInstant(dateTime, -1);
 
-    const prevDayEnd = new Date(startOfDay);
-    prevDayEnd.setHours(23, 59, 59, 999);
-
-    const previousDayRecord = await prisma.employeeAttendance.findFirst({
+    const previousDayRecord = await client.employeeAttendance.findFirst({
       where: {
         employee_ascriptions: {
           employee: { number_employee: numberEmployee },
@@ -99,9 +88,9 @@ export const EmployeeAttendanceService = {
     return null;
   },
 
-  async updateAttendanceCheckIn(attendanceId: number, date: Date, incidentId: number | null) {
-    return prisma.$transaction(async (tx) => {
-      await tx.employeeAttendance.update({
+  async updateAttendanceCheckIn(attendanceId: number, date: Date, incidentId: number | null, client?: Prisma.TransactionClient) {
+    const persist = async (tx: Prisma.TransactionClient) => {
+      const employeeAttendance = await tx.employeeAttendance.update({
         where: { id: attendanceId },
         data: { check_in: date },
       });
@@ -128,11 +117,13 @@ export const EmployeeAttendanceService = {
           });
         }
       }
-    });
+      return employeeAttendance;
+    };
+    return client ? persist(client) : prisma.$transaction(persist);
   },
 
-  async updateAttendanceCheckOut(attendanceId: number, date: Date) {
-    return prisma.employeeAttendance.update({
+  async updateAttendanceCheckOut(attendanceId: number, date: Date, client: Prisma.TransactionClient = prisma) {
+    return client.employeeAttendance.update({
       where: { id: attendanceId },
       data: {
         check_out: date,
@@ -141,14 +132,10 @@ export const EmployeeAttendanceService = {
     });
   },
 
-  async findByEmployeeAndDateTime(numberEmployee: string, dateTime: Date) {
-    const startOfDay = new Date(dateTime);
-    startOfDay.setHours(0, 0, 0, 0);
+  async findByEmployeeAndDateTime(numberEmployee: string, dateTime: Date, client: Prisma.TransactionClient = prisma) {
+    const { start: startOfDay, end: endOfDay } = attendanceBoundsForInstant(dateTime);
 
-    const endOfDay = new Date(dateTime);
-    endOfDay.setHours(23, 59, 59, 999);
-
-    return prisma.employeeAttendance.findMany({
+    return client.employeeAttendance.findMany({
       where: {
         employee_ascriptions: {
           employee: {
@@ -226,8 +213,8 @@ export const EmployeeAttendanceService = {
     });
   },
 
-  async createSingleAttendance(data: any) {
-    return prisma.$transaction(async (tx) => {
+  async createSingleAttendance(data: any, client?: Prisma.TransactionClient) {
+    const persist = async (tx: Prisma.TransactionClient) => {
       const employeeAttendance = await tx.employeeAttendance.create({
         data: {
           check_in: data.check_in,
@@ -273,7 +260,9 @@ export const EmployeeAttendanceService = {
           },
         });
       }
-    });
+      return employeeAttendance;
+    };
+    return client ? persist(client) : prisma.$transaction(persist);
   },
 
   async getEmployeesAttendanceByParams(employeeAttendanceFilters: IEmployeeAttendanceFilters) {
@@ -310,15 +299,11 @@ export const EmployeeAttendanceService = {
 
     const whereClause: any = await buildWhereClause(filterMappings, employeeAttendanceFilters, searchMappings);
 
-    const checkInDate = new Date(employeeAttendanceFilters.checkIn);
-    checkInDate.setHours(0, 0, 0, 0);
-    const checkOutDate = new Date(employeeAttendanceFilters.checkOut);
-    checkOutDate.setHours(23, 59, 59, 999);
-
     if (employeeAttendanceFilters.checkIn || employeeAttendanceFilters.checkOut) {
       whereClause.AND = whereClause.AND || [];
 
       if (employeeAttendanceFilters.checkIn) {
+        const checkInDate = attendanceFilterBounds(employeeAttendanceFilters.checkIn).start;
         whereClause.AND.push({
           OR: [
             { check_in: { gte: checkInDate } },
@@ -331,6 +316,7 @@ export const EmployeeAttendanceService = {
       }
 
       if (employeeAttendanceFilters.checkOut) {
+        const checkOutDate = attendanceFilterBounds(employeeAttendanceFilters.checkOut).end;
         whereClause.AND.push({
           OR: [
             { check_in: { lte: checkOutDate } },
@@ -498,7 +484,7 @@ export const EmployeeAttendanceService = {
 
     const data = attendances.map((item) => {
       const dateKey = item.check_in
-        ? `${item.employee_ascriptions.employee.id}:${item.check_in.toISOString().slice(0, 10)}`
+        ? `${item.employee_ascriptions.employee.id}:${attendanceDayKey(item.check_in)}`
         : null;
 
       const percentageSalary = dateKey ? (incidentDayMap.get(dateKey) ?? 100) : 100;

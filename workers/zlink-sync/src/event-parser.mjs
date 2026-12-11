@@ -22,6 +22,9 @@ export function parseEvent(raw, companyId) {
     verifyType: raw.verify_type == null ? null : String(raw.verify_type),
     deviceVerifyType: raw.device_verify_type == null ? null : String(raw.device_verify_type),
     sourceCode: raw.source == null ? null : String(raw.source),
-    personStatus: raw.status || null, raw,
+    personStatus: raw.status == null
+        ? null
+        : String(raw.status),
+    raw,
   };
 }

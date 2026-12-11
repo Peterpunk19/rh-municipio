@@ -28,7 +28,7 @@ interface IncidentStatusItem {
   name: string;
   label: string;
   value: number;
-  color: string;
+  color?: string | null;
 }
 
 interface Props {
@@ -41,15 +41,68 @@ const IncidentsStatusChart = ({ date, isLoading, title }: Props) => {
   const theme = useTheme();
   const [data, setData] = useState<IncidentStatusItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!date) return;
+    if (!date) {
+      setData([]);
+      setError(null);
+      setLoading(false);
+      return;
+    }
 
-    setLoading(true);
-    fetch(`/api/dashboard/incidents/status?createdAt=${date}`)
-      .then(res => res.json())
-      .then(res => setData(res.responseObject || []))
-      .finally(() => setLoading(false));
+    const controller = new AbortController();
+
+    const loadData = async () => {
+      setLoading(true);
+      setError(null);
+      setData([]);
+
+      try {
+        const response = await fetch(
+          `/api/dashboard/incidents/status?createdAt=${encodeURIComponent(date)}`,
+          { signal: controller.signal }
+        );
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
+        const result = await response.json();
+        if (controller.signal.aborted) return;
+
+        if (result?.success === false || !Array.isArray(result?.responseObject)) {
+          throw new Error('La API no devolvió un arreglo de incidencias válido');
+        }
+
+        const items: unknown[] = result.responseObject;
+        const validItems = items.every((item): item is IncidentStatusItem => {
+          if (typeof item !== 'object' || item === null) return false;
+          const row = item as Partial<IncidentStatusItem>;
+          return typeof row.id === 'number' &&
+            typeof row.name === 'string' &&
+            typeof row.label === 'string' &&
+            typeof row.value === 'number' && Number.isFinite(row.value) &&
+            (row.color == null || typeof row.color === 'string');
+        });
+
+        if (!validItems) {
+          throw new Error('La API devolvió incidencias con un formato inválido');
+        }
+
+        setData(items as IncidentStatusItem[]);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        console.error('[IncidentsStatusChart]', err);
+        setData([]);
+        setError('No se pudieron cargar las incidencias.');
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    };
+
+    void loadData();
+    return () => controller.abort();
   }, [date]);
 
   const total = useMemo(
@@ -89,6 +142,16 @@ const IncidentsStatusChart = ({ date, isLoading, title }: Props) => {
 
   if (isLoading || loading) {
     return <SkeletonYearlyBreakupCard />;
+  }
+
+  if (error) {
+    return (
+      <DashboardCard title={title ?? 'Estatus de Incidencias'}>
+        <Typography variant="body2" color="error">
+          {error}
+        </Typography>
+      </DashboardCard>
+    );
   }
 
   return (

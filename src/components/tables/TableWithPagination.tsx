@@ -26,6 +26,7 @@ import TableRenderCell from "./TableRenderCell";
 import {currencyFormatter, getNestedValue} from "@/common/utils";
 import {IconCalendar, IconClock} from "@tabler/icons-react";
 import {formatDate, getMonthName} from "@/utils/formatter";
+import {formatAttendanceDate} from "@/utils/attendance-timezone";
 import {RowDetail} from "@/components/tables/RowDetail";
 import {RowSwitch} from "@/components/tables/RowSwitch";
 import {Chip} from "@mui/material";
@@ -153,13 +154,13 @@ const TableWithPagination = <T extends TableItemBase>({
             <Box display="flex" alignItems="center" gap={1}>
               <IconCalendar size="14"/>
               <Typography fontWeight={500} variant="body2">
-                {formatDate(new Date(value as string), "dd/MM/yyyy")}
+                {entity === "employeesAttendances" ? formatAttendanceDate(new Date(value as string), "DD/MM/YYYY") : formatDate(new Date(value as string), "dd/MM/yyyy")}
               </Typography>
             </Box>
             <Box display="flex" alignItems="center" gap={1}>
               <IconClock size="14"/>
               <Typography fontWeight={500} variant="body2">
-                {formatDate(new Date(value as string), "HH:mm")}
+                {entity === "employeesAttendances" ? formatAttendanceDate(new Date(value as string), "HH:mm") : formatDate(new Date(value as string), "HH:mm")}
               </Typography>
             </Box>
           </Box>
@@ -171,14 +172,14 @@ const TableWithPagination = <T extends TableItemBase>({
             <Box display="flex" alignItems="center" gap={1}>
               <IconCalendar size="14"/>
               <Typography fontWeight={500} variant="body2">
-                {formatDate(new Date(value as string), "dd/MM/yyyy")}
+                {entity === "employeesAttendances" ? formatAttendanceDate(new Date(value as string), "DD/MM/YYYY") : formatDate(new Date(value as string), "dd/MM/yyyy")}
               </Typography>
             </Box>
             {showAttendanceTime ? (
               <Box display="flex" alignItems="center" gap={1}>
                 <IconClock size="14"/>
                 <Typography fontWeight={500} variant="body2">
-                  {formatDate(new Date(value as string), "HH:mm")}
+                  {entity === "employeesAttendances" ? formatAttendanceDate(new Date(value as string), "HH:mm") : formatDate(new Date(value as string), "HH:mm")}
                 </Typography>
               </Box>
             ) : null}
@@ -191,14 +192,14 @@ const TableWithPagination = <T extends TableItemBase>({
             <Box display="flex" alignItems="center" gap={1}>
               <IconCalendar size="14"/>
               <Typography fontWeight={500} variant="body2">
-                {formatDate(new Date(value as string), "dd/MM/yyyy")}
+                {entity === "employeesAttendances" ? formatAttendanceDate(new Date(value as string), "DD/MM/YYYY") : formatDate(new Date(value as string), "dd/MM/yyyy")}
               </Typography>
             </Box>
             {showAttendanceTime ? (
               <Box display="flex" alignItems="center" gap={1}>
                 <IconClock size="14"/>
                 <Typography fontWeight={500} variant="body2">
-                  {formatDate(new Date(value as string), "HH:mm")}
+                  {entity === "employeesAttendances" ? formatAttendanceDate(new Date(value as string), "HH:mm") : formatDate(new Date(value as string), "HH:mm")}
                 </Typography>
               </Box>
             ) : null}

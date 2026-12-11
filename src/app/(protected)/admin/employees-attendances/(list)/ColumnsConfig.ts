@@ -1,5 +1,5 @@
 import type { ColumnTypeConfig } from "@/interfaces/ColumnTypeConfig";
-import { formatDate } from "@/utils/formatter";
+import {formatAttendanceDate} from "@/utils/attendance-timezone";
 
 export const columnTypeConfig: Record<string, ColumnTypeConfig> = {
   "organism_public.display_name": { renderType: "text" },
@@ -11,6 +11,6 @@ export const columnTypeConfig: Record<string, ColumnTypeConfig> = {
   job_schedule_employee_id: { renderType: "text" },
   job_schedule_calendar_id: { renderType: "text" },
   "incident.display_name": { renderType: "incidentType" },
-  created_at: { renderType: "date", format: (value) => formatDate(value, "dd/MM/yyyy HH:mm") },
+  created_at: { renderType: "date", format: (value) => formatAttendanceDate(value, "DD/MM/YYYY HH:mm") },
   actions: { renderType: "action", redirectPath: "/admin/employees-attendances/" },
 };

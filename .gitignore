@@ -63,3 +63,6 @@ __pycache__/
 
 # Docker
 docker-compose.override.yml
+
+workers/zlink-sync/.env
+workers/zlink-sync/.data/

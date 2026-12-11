@@ -9,6 +9,7 @@
     "lint": "next lint",
     "format": "biome format .",
     "fix": "biome format --fix",
+    "seed:dev": "ts-node --compiler-options '{\"module\":\"CommonJS\"}' prisma/seed.ts",
     "db:test:reset": "cp .env.test .env && prisma db push --schema=prisma/test/schema.prisma --force-reset",
     "test:unit": "jest --config jest.unit.config.js",
     "test:integration": "NODE_ENV=test jest --config jest.integration.config.js",
@@ -16,7 +17,15 @@
     "db:migrate:dev": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",
     "db:migrate:status": "prisma migrate status",
-    "db:generate": "prisma generate"
+    "db:generate": "prisma generate",
+    "zlink:bootstrap": "node workers/zlink-sync/bin/bootstrap-session.mjs",
+    "zlink:test": "node --test workers/zlink-sync/test/service.test.mjs",
+    "zlink:dry-run": "node workers/zlink-sync/bin/sync.mjs --once --dry-run",
+    "zlink:once": "node workers/zlink-sync/bin/sync.mjs --once",
+    "zlink:daemon": "node workers/zlink-sync/bin/sync.mjs --daemon",
+    "zlink:backfill": "node workers/zlink-sync/bin/sync.mjs --backfill",
+    "zlink:processor": "node workers/zlink-sync/bin/zlink-attendance-processor.mjs",
+    "zlink:test:all": "node --test workers/zlink-sync/test/*.test.mjs"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.7.4",
@@ -107,7 +116,8 @@
     "use-debounce": "^10.0.4",
     "uuid": "^11.0.5",
     "yup": "^0.32.11",
-    "zod": "^3.24.1"
+    "zod": "^3.24.1",
+    "dotenv": "^16.4.7"
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.4",
@@ -123,7 +133,6 @@
     "@types/react-big-calendar": "^1.15.0",
     "@types/react-slick": "^0.23.13",
     "@types/react-syntax-highlighter": "^15.5.13",
-    "dotenv": "^16.4.7",
     "eslint": "latest",
     "eslint-config-next": "15.5.29",
     "prisma": "6.2.1",
