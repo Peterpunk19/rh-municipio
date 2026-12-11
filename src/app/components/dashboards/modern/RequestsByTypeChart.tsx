@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import dynamic from "next/dynamic";
 const Chart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
@@ -11,7 +11,8 @@ import {
   Stack,
   Typography,
   Avatar,
-  Box, TextField
+  Box,
+  Alert
 } from '@mui/material';
 
 import { IconAlertTriangle } from '@tabler/icons-react';
@@ -23,7 +24,20 @@ interface RequestByType {
   name: string;
   label: string;
   value: number;
-  color: string;
+  color?: string | null;
+}
+
+function isChartItem(item: unknown): item is RequestByType {
+  if (typeof item !== 'object' || item === null) return false;
+
+  const row = item as Record<string, unknown>;
+  return (
+    typeof row.id === 'number' && Number.isFinite(row.id) &&
+    typeof row.name === 'string' &&
+    typeof row.label === 'string' &&
+    typeof row.value === 'number' && Number.isFinite(row.value) &&
+    (row.color == null || typeof row.color === 'string')
+  );
 }
 
 interface Props {
@@ -49,16 +63,68 @@ function getPaletteColor(theme: Theme, color?: string | null): string {
 
 const RequestsByTypeChart = ({ date, isLoading, title }: Props) => {
   const theme = useTheme();
-  const today = new Date().toISOString().slice(0, 10);
   const [data, setData] = useState<RequestByType[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    setLoading(true);
-    fetch(`/api/dashboard/requests?createdAt=${date}`)
-      .then(res => res.json())
-      .then(res => setData(res.responseObject || []))
-      .finally(() => setLoading(false));
+    setError(null);
+    setData([]);
+
+    if (!date) {
+      setLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const endpoint = `/api/dashboard/requests?createdAt=${encodeURIComponent(date)}`;
+
+    const loadData = async () => {
+      setLoading(true);
+
+      try {
+        const response = await fetch(endpoint, {
+          signal: controller.signal,
+          headers: { Accept: 'application/json' },
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
+        const contentType = response.headers.get('content-type') ?? '';
+        if (!contentType.toLowerCase().includes('application/json') &&
+            !contentType.toLowerCase().includes('+json')) {
+          throw new Error(`Respuesta no JSON: ${contentType || 'sin Content-Type'}`);
+        }
+
+        const result = await response.json();
+        const items: unknown = result?.responseObject;
+
+        if (result?.success === false || !Array.isArray(items) || !items.every(isChartItem)) {
+          const receivedType = Array.isArray(items) ? 'array con elementos inválidos o respuesta de error' :
+            items === null ? 'null' : typeof items;
+          throw new Error(`Respuesta inválida: responseObject (${receivedType})`);
+        }
+
+        if (!controller.signal.aborted) {
+          setData(items);
+        }
+      } catch (cause) {
+        if (controller.signal.aborted) return;
+
+        console.error('[RequestsByTypeChart]', endpoint, cause);
+        setData([]);
+        setError('No se pudieron cargar las solicitudes. Intenta nuevamente.');
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void loadData();
+    return () => controller.abort();
   }, [date]);
 
   const total = useMemo(
@@ -110,6 +176,14 @@ const RequestsByTypeChart = ({ date, isLoading, title }: Props) => {
 
   if (isLoading || loading) {
     return <SkeletonRevenueUpdatesTwoCard />;
+  }
+
+  if (error) {
+    return (
+      <DashboardCard title={title ?? 'Solicitudes por tipo'}>
+        <Alert severity="error">{error}</Alert>
+      </DashboardCard>
+    );
   }
 
   return (

@@ -216,8 +216,9 @@ async function createEmployeeIncidentsTx(tx: any, employeeIncident: IEmployeeInc
     .map((d) => new Date(d))
     .sort((a, b) => a.getTime() - b.getTime());
 
-  const jobSchedules = await EmployeeService.getCurrentJobSchedule(employeeId);
-  const daysActive = getActiveDaysFromSchedules(jobSchedules);
+  const daysActive = isVacationIncident || isEconomicLeave
+    ? getActiveDaysFromSchedules(await EmployeeService.getCurrentJobSchedule(employeeId))
+    : new Set<number>();
 
   let previousDays = 0;
   let fullSalaryDays = 0;
@@ -529,8 +530,10 @@ export const EmployeeIncidentsService = {
     }
   },
 
-  async createEmployeeIncidents(employeeIncident: IEmployeeIncident) {
-    return prisma.$transaction(async (tx) => createEmployeeIncidentsTx(tx, employeeIncident));
+  async createEmployeeIncidents(employeeIncident: IEmployeeIncident, client?: Prisma.TransactionClient) {
+    return client
+      ? createEmployeeIncidentsTx(client, employeeIncident)
+      : prisma.$transaction(async (tx) => createEmployeeIncidentsTx(tx, employeeIncident));
   },
 
   async getEmployeesIncidentsByParams(employeeIncidentsFilters: IEmployeeIncidentFilters) {

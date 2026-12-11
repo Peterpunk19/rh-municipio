@@ -5,7 +5,7 @@
 // Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
   binaryTargets = ["native", "linux-arm64-openssl-3.0.x"]
 }
 
@@ -46,14 +46,15 @@ model User {
 
 model Employee {
   id                                   Int                                 @id @default(autoincrement())
-  number_employee                      String                              @unique
+  number_employee                      String                              @unique @db.VarChar(20)
+  payroll_number_employee              String?                             @unique @db.VarChar(20)
   name                                 String
   paternal_last_name                   String
   maternal_last_name                   String
   birthday                             DateTime?
   rfc                                  String                              @unique
   curp                                 String
-  antiguedad_start_date DateTime?
+  antiguedad_start_date                DateTime?
   active                               Boolean                             @default(true)
   created_at                           DateTime?                           @default(now())
   updated_at                           DateTime?                           @updatedAt
@@ -61,7 +62,7 @@ model Employee {
   user_id                              Int                                 @unique
   status_employee                      StatusEmployee                      @relation(fields: [status_employee_id], references: [id])
   status_employee_id                   Int
-  gender                               Gender?                              @relation(fields: [gender_id], references: [id])
+  gender                               Gender?                             @relation(fields: [gender_id], references: [id])
   gender_id                            Int?
   employee_hiring                      EmployeeHiring[]
   employee_location                    EmployeeLocation[]
@@ -123,25 +124,25 @@ model EmployeeAddress {
 }
 
 model EmployeeHiring {
-  id                   Int                   @id @default(autoincrement())
-  employee_id          Int
-  start_job_date       DateTime
-  end_job_date         DateTime?
-  category_id          Int?
-  employee_type_id     Int?
-  active               Boolean               @default(true)
-  created_by           Int?
-  created_at           DateTime?             @default(now())
-  updated_at           DateTime?             @updatedAt
-  category             Category?             @relation(fields: [category_id], references: [id])
-  employee_type        EmployeeType?         @relation(fields: [employee_type_id], references: [id])
-  employee             Employee?             @relation(fields: [employee_id], references: [id])
-  created_by_user      Employee?             @relation("EmployeeCreatedBy", fields: [created_by], references: [id])
+  id               Int           @id @default(autoincrement())
+  employee_id      Int
+  start_job_date   DateTime
+  end_job_date     DateTime?
+  category_id      Int?
+  employee_type_id Int?
+  active           Boolean       @default(true)
+  created_by       Int?
+  created_at       DateTime?     @default(now())
+  updated_at       DateTime?     @updatedAt
+  category         Category?     @relation(fields: [category_id], references: [id])
+  employee_type    EmployeeType? @relation(fields: [employee_type_id], references: [id])
+  employee         Employee?     @relation(fields: [employee_id], references: [id])
+  created_by_user  Employee?     @relation("EmployeeCreatedBy", fields: [created_by], references: [id])
 
-  employee_ascriptions EmployeeAscriptions[]
+  employee_ascriptions      EmployeeAscriptions[]
+  EmployeeHiringTermination EmployeeHiringTermination[]
 
   @@unique([employee_id, category_id, employee_type_id, start_job_date, end_job_date, active])
-  EmployeeHiringTermination EmployeeHiringTermination[]
 }
 
 model EmployeeTradeUnion {
@@ -239,7 +240,7 @@ model Attendance {
 model EmployeeAttendance {
   id                          Int                    @id @default(autoincrement())
   employee_id                 Int
-  employee                    Employee                  @relation(fields: [employee_id], references: [id])
+  employee                    Employee               @relation(fields: [employee_id], references: [id])
   check_in                    DateTime?
   check_out                   DateTime?
   active                      Boolean                @default(true)
@@ -258,48 +259,50 @@ model EmployeeAttendance {
   employee_attendance_incident EmployeeAttendanceIncident[]
 
   job_schedule_employee_id Int?
-  job_schedule_employee JobScheduleEmployee? @relation(fields: [job_schedule_employee_id], references: [id])
+  job_schedule_employee    JobScheduleEmployee? @relation(fields: [job_schedule_employee_id], references: [id])
 
   job_schedule_calendar_id Int?
-  job_schedule_calendar JobScheduleCalendar? @relation(fields: [job_schedule_calendar_id], references: [id])
+  job_schedule_calendar    JobScheduleCalendar? @relation(fields: [job_schedule_calendar_id], references: [id])
+
+  zlinkEvents ZlinkEvent[]
 }
 
 model EmployeeIncidents {
-  id                        Int                       @id @default(autoincrement())
-  folio                     String                    @unique
-  oficio                    String?
-  start_date                DateTime
-  end_date                  DateTime
-  description               String
-  incident_id               Int
-  incident                  Incident                  @relation(fields: [incident_id], references: [id])
-  incident_status_id        Int
-  incident_status           IncidentStatus            @relation(fields: [incident_status_id], references: [id])
-  employee_id               Int
-  employee                  Employee                  @relation(fields: [employee_id], references: [id])
-  employee_incident_days    EmployeeIncidentDays[]
-  created_by_id             Int
-  created_by                Employee                  @relation("createdByEmployeeIncidents", fields: [created_by_id], references: [id])
-  created_at                DateTime?                 @default(now())
-  validated_at              DateTime?                 @updatedAt
-  validated_by_id           Int?
-  validated_by              Employee?                 @relation("validatedByEmployeeIncidents", fields: [validated_by_id], references: [id])
-  employee_incidents_status EmployeeIncidentsStatus[]
-  direccion_id              Int?
-  direccion                 Direccion?                @relation("direccion", fields: [direccion_id], references: [id])
-  active                    Boolean                   @default(true)
+  id                           Int                          @id @default(autoincrement())
+  folio                        String                       @unique
+  oficio                       String?
+  start_date                   DateTime
+  end_date                     DateTime
+  description                  String
+  incident_id                  Int
+  incident                     Incident                     @relation(fields: [incident_id], references: [id])
+  incident_status_id           Int
+  incident_status              IncidentStatus               @relation(fields: [incident_status_id], references: [id])
+  employee_id                  Int
+  employee                     Employee                     @relation(fields: [employee_id], references: [id])
+  employee_incident_days       EmployeeIncidentDays[]
+  created_by_id                Int
+  created_by                   Employee                     @relation("createdByEmployeeIncidents", fields: [created_by_id], references: [id])
+  created_at                   DateTime?                    @default(now())
+  validated_at                 DateTime?                    @updatedAt
+  validated_by_id              Int?
+  validated_by                 Employee?                    @relation("validatedByEmployeeIncidents", fields: [validated_by_id], references: [id])
+  employee_incidents_status    EmployeeIncidentsStatus[]
+  direccion_id                 Int?
+  direccion                    Direccion?                   @relation("direccion", fields: [direccion_id], references: [id])
+  active                       Boolean                      @default(true)
+  employee_attendance_incident EmployeeAttendanceIncident[]
 
   @@unique([employee_id, start_date, end_date, incident_id])
-  employee_attendance_incident EmployeeAttendanceIncident[]
 }
 
 model EmployeeAttendanceIncident {
-  id Int @id @default(autoincrement())
+  id                     Int                @id @default(autoincrement())
   employee_attendance_id Int
-  employee_incident_id Int
-  employee_attendance EmployeeAttendance @relation(fields: [employee_attendance_id], references: [id])
-  employee_incident EmployeeIncidents @relation(fields: [employee_incident_id], references: [id])
-  created_at DateTime @default(now())
+  employee_incident_id   Int
+  employee_attendance    EmployeeAttendance @relation(fields: [employee_attendance_id], references: [id])
+  employee_incident      EmployeeIncidents  @relation(fields: [employee_incident_id], references: [id])
+  created_at             DateTime           @default(now())
 }
 
 model EmployeeIncidentsStatus {
@@ -328,7 +331,7 @@ model Incident {
   active                      Boolean
   employee_incidents          EmployeeIncidents[]
   incidents_roles_permissions IncidentsRolesPermissions[]
-  incident_rules           IncidentRules[]
+  incident_rules              IncidentRules[]
 }
 
 model IncidentStatus {
@@ -354,18 +357,18 @@ model Vacation {
 }
 
 model IncidentRules {
-  id               Int      @id @default(autoincrement())
+  id               Int          @id @default(autoincrement())
   incident_id      Int
-  incident         Incident @relation(fields: [incident_id], references: [id])
+  incident         Incident     @relation(fields: [incident_id], references: [id])
   employee_type_id Int
   employee_type    EmployeeType @relation(fields: [employee_type_id], references: [id])
-  min_days             Int @default(1)
-  max_days             Int
+  min_days         Int          @default(1)
+  max_days         Int
   start_date       Int?
   end_date         Int?
-  min_years        Int      @default(0)
+  min_years        Int          @default(0)
   max_years        Int?
-  active           Boolean  @default(true)
+  active           Boolean      @default(true)
 }
 
 model EmployeeIncidentDays {
@@ -380,12 +383,12 @@ model EmployeeIncidentDays {
 }
 
 model Request {
-  id                Int               @id @default(autoincrement())
-  name              String
-  display_name      String
-  description       String
-  active            Boolean           @default(true)
-  employee_requests EmployeeRequest[]
+  id                         Int                        @id @default(autoincrement())
+  name                       String
+  display_name               String
+  description                String
+  active                     Boolean                    @default(true)
+  employee_requests          EmployeeRequest[]
   requests_roles_permissions RequestsRolesPermissions[]
 }
 
@@ -507,18 +510,18 @@ model JobScheduleEmployee {
 }
 
 model JobScheduleCalendar {
-  id                 Int                 @id @default(autoincrement())
-  employee_id        Int
-  date               DateTime
-  check_in        DateTime
-  check_out       DateTime
+  id            Int       @id @default(autoincrement())
+  employee_id   Int
+  date          DateTime
+  check_in      DateTime
+  check_out     DateTime
   start_hour_id Int
   end_hour_id   Int
   start_hour    Hour      @relation("StartHour", fields: [start_hour_id], references: [id])
   end_hour      Hour      @relation("EndHour", fields: [end_hour_id], references: [id])
-  employee           Employee            @relation(fields: [employee_id], references: [id])
-  created_by_id       Int
-  created_by          Employee        @relation("createdByEmployee", fields: [created_by_id], references: [id])
+  employee      Employee  @relation(fields: [employee_id], references: [id])
+  created_by_id Int
+  created_by    Employee  @relation("createdByEmployee", fields: [created_by_id], references: [id])
   active        Boolean   @default(true)
   created_at    DateTime? @default(now())
 
@@ -547,8 +550,8 @@ model Hour {
   job_schedule_employees_end      JobScheduleEmployee[]     @relation("EndHour")
   employee_request_start_schedule EmployeeRequestSchedule[] @relation("StartHour")
   employee_request_end_schedule   EmployeeRequestSchedule[] @relation("EndHour")
-  job_schedule_calendar_start JobScheduleCalendar[] @relation("StartHour")
-  job_schedule_calendar_end JobScheduleCalendar[] @relation("EndHour")
+  job_schedule_calendar_start     JobScheduleCalendar[]     @relation("StartHour")
+  job_schedule_calendar_end       JobScheduleCalendar[]     @relation("EndHour")
 }
 
 model Role {
@@ -562,7 +565,7 @@ model Role {
   leaders      AdministrativeOrganizationLeaders[]
 
   incidents_roles_permissions IncidentsRolesPermissions[]
-  requests_roles_permissions RequestsRolesPermissions[]
+  requests_roles_permissions  RequestsRolesPermissions[]
 }
 
 model Module {
@@ -620,7 +623,7 @@ model MaritalStatus {
 
 model Schooling {
   id           Int        @id @default(autoincrement())
-  cve_code         String?     @unique
+  cve_code     String?    @unique
   name         String     @unique
   display_name String
   active       Boolean    @default(true)
@@ -637,7 +640,7 @@ model Profession {
 
 model Occupation {
   id           Int        @id @default(autoincrement())
-  cve_code         String?     @unique
+  cve_code     String?    @unique
   name         String     @unique
   display_name String
   active       Boolean    @default(true)
@@ -661,10 +664,10 @@ model TradeUnion {
 }
 
 model EmployeeType {
-  id                     Int              @id @default(autoincrement())
-  name                   String           @unique
+  id                     Int                    @id @default(autoincrement())
+  name                   String                 @unique
   display_name           String
-  active                 Boolean          @default(true)
+  active                 Boolean                @default(true)
   employees              EmployeeHiring[]
   category_employee_type CategoryEmployeeType[]
   incident_rules         IncidentRules[]
@@ -765,21 +768,21 @@ model AdministrativeOrganizationLeaders {
 }
 
 model EmployeeAscriptions {
-  id                 Int            @id @default(autoincrement())
+  id                 Int       @id @default(autoincrement())
   direccion_id       Int?
   employee_id        Int
   employee_hiring_id Int
   created_by_id      Int
-  active             Boolean        @default(true)
+  active             Boolean   @default(true)
   start_date         DateTime
   end_date           DateTime?
-  created_at         DateTime       @default(now())
-  updated_at         DateTime       @updatedAt
+  created_at         DateTime  @default(now())
+  updated_at         DateTime  @updatedAt
 
-  direccion          Direccion?     @relation(fields: [direccion_id], references: [id])
-  employee           Employee       @relation(fields: [employee_id], references: [id])
-  created_by         User           @relation("createdBy", fields: [created_by_id], references: [id])
-  employee_hiring    EmployeeHiring @relation(fields: [employee_hiring_id], references: [id])
+  direccion       Direccion?     @relation(fields: [direccion_id], references: [id])
+  employee        Employee       @relation(fields: [employee_id], references: [id])
+  created_by      User           @relation("createdBy", fields: [created_by_id], references: [id])
+  employee_hiring EmployeeHiring @relation(fields: [employee_hiring_id], references: [id])
 
   employee_attendance EmployeeAttendance[]
 
@@ -799,20 +802,20 @@ model UserDireccion {
 }
 
 model IncidentsRolesPermissions {
-  id          Int      @id @default(autoincrement())
-  role_id     Int
-  role        Role     @relation(fields: [role_id], references: [id])
-  incident_id Int
-  incident    Incident @relation(fields: [incident_id], references: [id])
-  can_view    Boolean  @default(false)
-  can_validate  Boolean  @default(false)
-  can_create  Boolean  @default(false)
-  can_approve Boolean  @default(false)
-  can_reject  Boolean  @default(false)
-  can_cancel  Boolean  @default(false)
-  can_delete  Boolean  @default(false)
-  can_edit    Boolean  @default(false)
-  active      Boolean  @default(true)
+  id           Int      @id @default(autoincrement())
+  role_id      Int
+  role         Role     @relation(fields: [role_id], references: [id])
+  incident_id  Int
+  incident     Incident @relation(fields: [incident_id], references: [id])
+  can_view     Boolean  @default(false)
+  can_validate Boolean  @default(false)
+  can_create   Boolean  @default(false)
+  can_approve  Boolean  @default(false)
+  can_reject   Boolean  @default(false)
+  can_cancel   Boolean  @default(false)
+  can_delete   Boolean  @default(false)
+  can_edit     Boolean  @default(false)
+  active       Boolean  @default(true)
 }
 
 model RequestsRolesPermissions {
@@ -832,12 +835,12 @@ model RequestsRolesPermissions {
 }
 
 model ConfigYear {
-  id                    Int                    @id @default(autoincrement())
-  year                  Int                    @unique
-  display_name          String?
-  active                Boolean                @default(false)
-  created_at            DateTime               @default(now())
-  updated_at            DateTime               @updatedAt
+  id                      Int                    @id @default(autoincrement())
+  year                    Int                    @unique
+  display_name            String?
+  active                  Boolean                @default(false)
+  created_at              DateTime               @default(now())
+  updated_at              DateTime               @updatedAt
   category_employee_types CategoryEmployeeType[]
 
   incapacity_rule IncapacityRule[]
@@ -867,16 +870,16 @@ model Holiday {
 }
 
 model SystemLogs {
-  id              Int      @id @default(autoincrement())
-  type            String
-  performed_by_id Int
-  affected_user_id Int?    
-  description     String?  
-  metadata        Json?    
-  created_at      DateTime @default(now())
-  
-  performed_by    User     @relation("SystemLogsPerformedBy", fields: [performed_by_id], references: [id])
-  affected_user   User?    @relation("SystemLogsAffectedUser", fields: [affected_user_id], references: [id])
+  id               Int      @id @default(autoincrement())
+  type             String
+  performed_by_id  Int
+  affected_user_id Int?
+  description      String?
+  metadata         Json?
+  created_at       DateTime @default(now())
+
+  performed_by  User  @relation("SystemLogsPerformedBy", fields: [performed_by_id], references: [id])
+  affected_user User? @relation("SystemLogsAffectedUser", fields: [affected_user_id], references: [id])
 
   @@index([performed_by_id], map: "SystemLogs_performed_by_id_fkey")
   @@index([affected_user_id], map: "SystemLogs_affected_user_id_fkey")
@@ -893,7 +896,7 @@ model IncapacityRule {
   half_salary_days Int
   active           Boolean @default(true)
 
-  config_year      ConfigYear @relation(fields: [config_year_id], references: [id])
+  config_year ConfigYear @relation(fields: [config_year_id], references: [id])
 
   @@index([config_year_id, min_years, max_years])
 }
@@ -903,18 +906,137 @@ model EmployeeHiringTermination {
   employee_hiring_id Int
   employee_hiring    EmployeeHiring @relation(fields: [employee_hiring_id], references: [id])
 
-  employee_id        Int
-  employee           Employee       @relation(fields: [employee_id], references: [id])
+  employee_id Int
+  employee    Employee @relation(fields: [employee_id], references: [id])
 
-  termination_date   DateTime
-  reason             String?
-  comments           String?
+  termination_date DateTime
+  reason           String?
+  comments         String?
 
-  created_by_id      Int
-  created_by         User           @relation(fields: [created_by_id], references: [id])
+  created_by_id Int
+  created_by    User @relation(fields: [created_by_id], references: [id])
 
-  created_at         DateTime       @default(now())
+  created_at DateTime @default(now())
 
   @@index([employee_hiring_id])
   @@index([employee_id])
+}
+
+enum ZlinkProcessingStatus {
+  PENDING
+  PROCESSED
+  UNMATCHED
+  AMBIGUOUS
+  DUPLICATE
+  IGNORED
+  ERROR
+}
+
+model ZlinkEvent {
+  id               BigInt                @id @default(autoincrement())
+  source           String                @db.VarChar(64)
+  companyId        String                @map("company_id") @db.VarChar(191)
+  eventId          String                @map("event_id") @db.VarChar(191)
+  employeeCode     String                @map("employee_code") @db.VarChar(191)
+  terminalSn       String                @map("terminal_sn") @db.VarChar(191)
+  terminalAlias    String?               @map("terminal_alias") @db.Text
+  punchTimeLocal   DateTime              @map("punch_time_local") @db.DateTime(3)
+  punchTimeUtc     DateTime              @map("punch_time_utc") @db.DateTime(3)
+  timezoneOffset   String                @map("timezone_offset") @db.VarChar(6)
+  uploadTimeLocal  DateTime?             @map("upload_time_local") @db.DateTime(3)
+  verifyType       String?               @map("verify_type") @db.VarChar(191)
+  deviceVerifyType String?               @map("device_verify_type") @db.VarChar(191)
+  sourceCode       String?               @map("source_code") @db.VarChar(191)
+  personStatus     String?               @map("person_status") @db.Text
+  raw              Json
+  importedAt       DateTime              @default(now()) @map("imported_at")
+  processingStatus ZlinkProcessingStatus @default(PENDING) @map("processing_status")
+  resolvedIsEntry  Int?                  @map("resolved_is_entry")
+
+  // Trazabilidad del procesamiento
+  employeeAttendanceId Int?      @map("employee_attendance_id")
+  processedAt          DateTime? @map("processed_at") @db.DateTime(3)
+  processingReason     String?   @map("processing_reason") @db.Text
+
+  employeeAttendance EmployeeAttendance? @relation(fields: [employeeAttendanceId], references: [id], onDelete: SetNull)
+
+  @@unique([source, companyId, eventId])
+  @@index([companyId, employeeCode, punchTimeUtc])
+  @@index([companyId, processingStatus, punchTimeUtc])
+  @@index([employeeAttendanceId])
+}
+
+model ZlinkSyncRun {
+  id            BigInt    @id @default(autoincrement())
+  companyId     String    @map("company_id") @db.VarChar(191)
+  fromDate      DateTime  @map("from_date") @db.DateTime(3)
+  toDate        DateTime  @map("to_date") @db.DateTime(3)
+  status        String    @db.VarChar(32)
+  startedAt     DateTime  @default(now()) @map("started_at")
+  finishedAt    DateTime? @map("finished_at")
+  fetchedCount  Int       @default(0) @map("fetched_count")
+  insertedCount Int       @default(0) @map("inserted_count")
+  errorCode     String?   @map("error_code") @db.VarChar(160)
+
+  @@index([companyId, startedAt])
+}
+
+model ZlinkSyncState {
+  companyId       String    @id @map("company_id") @db.VarChar(191)
+  lastReconcileAt DateTime? @map("last_reconcile_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+}
+
+// Agregar estos tres modelos al schema.prisma existente (MySQL).
+// Fechas del monitor almacenadas en UTC. La vista ZlinkDeviceStatus se administra con SQL.
+model ZlinkDevice {
+  id               BigInt                     @id @default(autoincrement())
+  companyId        String                     @map("company_id")
+  zlinkDeviceId    String                     @map("zlink_device_id")
+  serialNumber     String                     @map("serial_number")
+  deviceName       String?                    @map("device_name")
+  deviceModel      String?                    @map("device_model")
+  firmwareVersion  String?                    @map("firmware_version")
+  ipAddress        String?                    @map("ip_address")
+  macAddress       String?                    @map("mac_address")
+  timezoneOffset   String?                    @map("timezone_offset")
+  protocolType     String?                    @map("protocol_type")
+  siteId           String?                    @map("site_id")
+  siteName         String?                    @map("site_name")
+  rawStatus        Int                        @map("raw_status")
+  connectionStatus String                     @map("connection_status")
+  present          Boolean                    @default(true)
+  lastCheckedAt    DateTime                   @map("last_checked_at") @db.DateTime(3)
+  lastOnlineAt     DateTime?                  @map("last_online_at") @db.DateTime(3)
+  offlineSince     DateTime?                  @map("offline_since") @db.DateTime(3)
+  statusChangedAt  DateTime                   @map("status_changed_at") @db.DateTime(3)
+  rawPayload       Json                       @map("raw_payload")
+  statusHistory    ZlinkDeviceStatusHistory[]
+
+  @@unique([companyId, zlinkDeviceId], map: "ZlinkDevice_company_id_zlink_device_id_key")
+  @@index([companyId, serialNumber], map: "ZlinkDevice_company_serial_idx")
+}
+
+model ZlinkDeviceStatusHistory {
+  id                     BigInt      @id @default(autoincrement())
+  deviceId               BigInt      @map("device_id")
+  previousStatus         String?     @map("previous_status")
+  newStatus              String      @map("new_status")
+  rawStatus              Int         @map("raw_status")
+  detectedAt             DateTime    @map("detected_at") @db.DateTime(3)
+  offlineDurationSeconds BigInt?     @map("offline_duration_seconds")
+  device                 ZlinkDevice @relation(fields: [deviceId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "ZlinkDeviceStatusHistory_device_id_fkey")
+
+  @@index([deviceId, detectedAt], map: "ZlinkDeviceStatusHistory_device_time_idx")
+}
+
+model ZlinkDeviceMonitorState {
+  companyId       String    @id @map("company_id")
+  lastAttemptAt   DateTime  @map("last_attempt_at") @db.DateTime(3)
+  lastSuccessAt   DateTime? @map("last_success_at") @db.DateTime(3)
+  lastError       String?   @map("last_error")
+  deviceCount     Int?      @map("device_count")
+  intervalSeconds Int       @map("interval_seconds")
+  warningSeconds  Int       @map("warning_seconds")
+  criticalSeconds Int       @map("critical_seconds")
 }

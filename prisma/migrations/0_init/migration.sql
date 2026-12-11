@@ -21,7 +21,8 @@ CREATE TABLE `User` (
 -- CreateTable
 CREATE TABLE `Employee` (
     `id` INTEGER NOT NULL AUTO_INCREMENT,
-    `number_employee` VARCHAR(191) NOT NULL,
+    `number_employee` VARCHAR(20) NOT NULL,
+    `payroll_number_employee` VARCHAR(20) NULL,
     `name` VARCHAR(191) NOT NULL,
     `paternal_last_name` VARCHAR(191) NOT NULL,
     `maternal_last_name` VARCHAR(191) NOT NULL,
@@ -46,6 +47,7 @@ CREATE TABLE `Employee` (
     `identification_folio` VARCHAR(191) NULL,
 
     UNIQUE INDEX `Employee_number_employee_key`(`number_employee`),
+    UNIQUE INDEX `Employee_payroll_number_employee_key`(`payroll_number_employee`),
     UNIQUE INDEX `Employee_rfc_key`(`rfc`),
     UNIQUE INDEX `Employee_user_id_key`(`user_id`),
     UNIQUE INDEX `Employee_director_id_key`(`director_id`),
@@ -873,6 +875,121 @@ CREATE TABLE `EmployeeHiringTermination` (
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
+-- CreateTable
+CREATE TABLE `ZlinkEvent` (
+    `id` BIGINT NOT NULL AUTO_INCREMENT,
+    `source` VARCHAR(64) NOT NULL,
+    `company_id` VARCHAR(191) NOT NULL,
+    `event_id` VARCHAR(191) NOT NULL,
+    `employee_code` VARCHAR(191) NOT NULL,
+    `terminal_sn` VARCHAR(191) NOT NULL,
+    `terminal_alias` TEXT NULL,
+    `punch_time_local` DATETIME(3) NOT NULL,
+    `punch_time_utc` DATETIME(3) NOT NULL,
+    `timezone_offset` VARCHAR(6) NOT NULL,
+    `upload_time_local` DATETIME(3) NULL,
+    `verify_type` VARCHAR(191) NULL,
+    `device_verify_type` VARCHAR(191) NULL,
+    `source_code` VARCHAR(191) NULL,
+    `person_status` TEXT NULL,
+    `raw` JSON NOT NULL,
+    `imported_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `processing_status` ENUM('PENDING', 'PROCESSED', 'UNMATCHED', 'AMBIGUOUS', 'DUPLICATE', 'IGNORED', 'ERROR') NOT NULL DEFAULT 'PENDING',
+    `resolved_is_entry` INTEGER NULL,
+    `employee_attendance_id` INTEGER NULL,
+    `processed_at` DATETIME(3) NULL,
+    `processing_reason` TEXT NULL,
+
+    INDEX `ZlinkEvent_company_id_employee_code_punch_time_utc_idx`(`company_id`, `employee_code`, `punch_time_utc`),
+    INDEX `ZlinkEvent_company_id_processing_status_punch_time_utc_idx`(`company_id`, `processing_status`, `punch_time_utc`),
+    INDEX `ZlinkEvent_employee_attendance_id_idx`(`employee_attendance_id`),
+    UNIQUE INDEX `ZlinkEvent_source_company_id_event_id_key`(`source`, `company_id`, `event_id`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `ZlinkSyncRun` (
+    `id` BIGINT NOT NULL AUTO_INCREMENT,
+    `company_id` VARCHAR(191) NOT NULL,
+    `from_date` DATETIME(3) NOT NULL,
+    `to_date` DATETIME(3) NOT NULL,
+    `status` VARCHAR(32) NOT NULL,
+    `started_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `finished_at` DATETIME(3) NULL,
+    `fetched_count` INTEGER NOT NULL DEFAULT 0,
+    `inserted_count` INTEGER NOT NULL DEFAULT 0,
+    `error_code` VARCHAR(160) NULL,
+
+    INDEX `ZlinkSyncRun_company_id_started_at_idx`(`company_id`, `started_at`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `ZlinkSyncState` (
+    `company_id` VARCHAR(191) NOT NULL,
+    `last_reconcile_at` DATETIME(3) NULL,
+    `updated_at` DATETIME(3) NOT NULL,
+
+    PRIMARY KEY (`company_id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `ZlinkDevice` (
+    `id` BIGINT NOT NULL AUTO_INCREMENT,
+    `company_id` VARCHAR(191) NOT NULL,
+    `zlink_device_id` VARCHAR(191) NOT NULL,
+    `serial_number` VARCHAR(191) NOT NULL,
+    `device_name` VARCHAR(191) NULL,
+    `device_model` VARCHAR(191) NULL,
+    `firmware_version` VARCHAR(191) NULL,
+    `ip_address` VARCHAR(191) NULL,
+    `mac_address` VARCHAR(191) NULL,
+    `timezone_offset` VARCHAR(191) NULL,
+    `protocol_type` VARCHAR(191) NULL,
+    `site_id` VARCHAR(191) NULL,
+    `site_name` VARCHAR(191) NULL,
+    `raw_status` INTEGER NOT NULL,
+    `connection_status` VARCHAR(191) NOT NULL,
+    `present` BOOLEAN NOT NULL DEFAULT true,
+    `last_checked_at` DATETIME(3) NOT NULL,
+    `last_online_at` DATETIME(3) NULL,
+    `offline_since` DATETIME(3) NULL,
+    `status_changed_at` DATETIME(3) NOT NULL,
+    `raw_payload` JSON NOT NULL,
+
+    INDEX `ZlinkDevice_company_serial_idx`(`company_id`, `serial_number`),
+    UNIQUE INDEX `ZlinkDevice_company_id_zlink_device_id_key`(`company_id`, `zlink_device_id`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `ZlinkDeviceStatusHistory` (
+    `id` BIGINT NOT NULL AUTO_INCREMENT,
+    `device_id` BIGINT NOT NULL,
+    `previous_status` VARCHAR(191) NULL,
+    `new_status` VARCHAR(191) NOT NULL,
+    `raw_status` INTEGER NOT NULL,
+    `detected_at` DATETIME(3) NOT NULL,
+    `offline_duration_seconds` BIGINT NULL,
+
+    INDEX `ZlinkDeviceStatusHistory_device_time_idx`(`device_id`, `detected_at`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `ZlinkDeviceMonitorState` (
+    `company_id` VARCHAR(191) NOT NULL,
+    `last_attempt_at` DATETIME(3) NOT NULL,
+    `last_success_at` DATETIME(3) NULL,
+    `last_error` VARCHAR(191) NULL,
+    `device_count` INTEGER NULL,
+    `interval_seconds` INTEGER NOT NULL,
+    `warning_seconds` INTEGER NOT NULL,
+    `critical_seconds` INTEGER NOT NULL,
+
+    PRIMARY KEY (`company_id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
 -- AddForeignKey
 ALTER TABLE `User` ADD CONSTRAINT `User_role_id_fkey` FOREIGN KEY (`role_id`) REFERENCES `Role`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
 
@@ -1193,3 +1310,10 @@ ALTER TABLE `EmployeeHiringTermination` ADD CONSTRAINT `EmployeeHiringTerminatio
 
 -- AddForeignKey
 ALTER TABLE `EmployeeHiringTermination` ADD CONSTRAINT `EmployeeHiringTermination_created_by_id_fkey` FOREIGN KEY (`created_by_id`) REFERENCES `User`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `ZlinkEvent` ADD CONSTRAINT `ZlinkEvent_employee_attendance_id_fkey` FOREIGN KEY (`employee_attendance_id`) REFERENCES `EmployeeAttendance`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `ZlinkDeviceStatusHistory` ADD CONSTRAINT `ZlinkDeviceStatusHistory_device_id_fkey` FOREIGN KEY (`device_id`) REFERENCES `ZlinkDevice`(`id`) ON DELETE NO ACTION ON UPDATE NO ACTION;
+

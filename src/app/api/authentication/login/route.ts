@@ -79,6 +79,7 @@ export async function POST(request: NextRequest) {
     });
     return handleHttpResponse(response);
   } catch (error) {
+    console.error("[AUTH LOGIN ERROR]", error);
     const response = HttpResponse.internalServerError(HttpMessages.error.internalServerError, { error: error });
     return handleHttpResponse(response);
   }

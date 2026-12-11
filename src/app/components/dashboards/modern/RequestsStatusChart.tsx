@@ -42,13 +42,51 @@ const RequestsStatusChart = ({ date, isLoading, title }: Props) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!date) return;
+    if (!date) {
+      setData([]);
+      setLoading(false);
+      return;
+    }
 
-    setLoading(true);
-    fetch(`/api/dashboard/requests/status?createdAt=${date}`)
-      .then(res => res.json())
-      .then(res => setData(res.responseObject || []))
-      .finally(() => setLoading(false));
+    const controller = new AbortController();
+
+    const loadData = async () => {
+      setLoading(true);
+
+      try {
+        const response = await fetch(
+          `/api/dashboard/requests/status?createdAt=${encodeURIComponent(date)}`,
+          { signal: controller.signal }
+        );
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
+        const result = await response.json();
+
+        if (!Array.isArray(result?.responseObject)) {
+          console.error('Respuesta inesperada:', result);
+          setData([]);
+          return;
+        }
+
+        setData(result.responseObject);
+      } catch (error) {
+        if (controller.signal.aborted) return;
+
+        console.error('[RequestsStatusChart]', error);
+        setData([]);
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void loadData();
+
+    return () => controller.abort();
   }, [date]);
 
   const total = useMemo(

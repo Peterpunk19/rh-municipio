@@ -1,3 +1,4 @@
+import { maybeMonitorDevices } from "./device-monitor.mjs";
 import { datesBetween, shiftDay, todayInZone } from "./dates.mjs";
 import { ApiError } from "./api-client.mjs";
 
@@ -64,11 +65,13 @@ export class ZlinkSyncService {
         if(selected.reconcile) await this.db.markReconciled();
       }
       this.log.log(`Sincronizacion exitosa: ${JSON.stringify(summary)}`);
+      // Monitor serializado: no renovar tokens en paralelo ni ejecutar en dry-run/backfill.
+      if (!dryRun && !range) await maybeMonitorDevices(this);
       return summary;
     } catch(err) {
       if(!dryRun && runId!=null) {
         try {await this.db.finishRun(runId,{...summary,errorCode:err.code || err.kind || "SYNC_ERROR"});}
-        catch {this.log.error("No se pudo guardar el error en zlink_sync_runs");}
+        catch {this.log.error("No se pudo guardar el error en ZlinkSyncRun");}
       }
       throw err;
     }
