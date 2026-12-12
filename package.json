@@ -9,7 +9,7 @@
     "lint": "next lint",
     "format": "biome format .",
     "fix": "biome format --fix",
-    "seed:dev": "ts-node --compiler-options '{\"module\":\"CommonJS\"}' prisma/seed.ts",
+    "seed:dev": "ts-node --compiler-options '{\"module\":\"CommonJS\",\"target\":\"ES2020\"}' prisma/seed.ts",
     "db:test:reset": "cp .env.test .env && prisma db push --schema=prisma/test/schema.prisma --force-reset",
     "test:unit": "jest --config jest.unit.config.js",
     "test:integration": "NODE_ENV=test jest --config jest.integration.config.js",

@@ -126,7 +126,13 @@ async function loadMaps() {
     locationMap: prisma.location,
   };
   const maps = Object.fromEntries(await Promise.all(
-    Object.entries(specs).map(async ([key, model]) => [key, await buildMap(model)])
+    Object.entries(specs).map(async ([key, model]) => [
+      key,
+      await buildMap(
+        model,
+        key === 'professionMap' ? 'id' : 'name'
+      )
+    ])
   ));
   return {
     ...maps,
