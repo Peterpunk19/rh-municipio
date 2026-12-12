@@ -1,7 +1,22 @@
 // Server-side INPUT NORMALIZATION ONLY. No attendance or incident writes.
 // Classify directions only. Lateness and incidents belong to AttendanceValidator.
 const MIN=60000, DAY=86400000, OFFSET=21600000;
-const POLICY={entryBefore:60,exitBefore:30,exitAfter:60,duplicate:2};
+// Server-owned configuration, in minutes. Invalid values fail explicitly.
+function policyMinutes(name, fallback, max=1440){
+ const raw=process.env[name];
+ if(raw===undefined)return fallback;
+ if(!/^\d+$/.test(raw)||!Number.isSafeInteger(Number(raw))||Number(raw)>max){
+  throw new Error(`${name} debe ser un entero entre 0 y ${max} minutos`);
+ }
+ return Number(raw);
+}
+const POLICY=Object.freeze({
+ entryBefore:policyMinutes('ZLINK_ENTRY_BEFORE',60),
+ entryPreferredAfter:policyMinutes('ZLINK_ENTRY_PREFERRED_AFTER',90),
+ exitBefore:policyMinutes('ZLINK_EXIT_BEFORE',30),
+ exitAfter:policyMinutes('ZLINK_EXIT_AFTER',60),
+ duplicate:policyMinutes('ZLINK_DUPLICATE_MINUTES',2,60)
+});
 export class ZlinkReview extends Error {}
 const check=(ok,msg)=>{if(!ok)throw new ZlinkReview(msg);};
 const dayKey=d=>d.toISOString().slice(0,10);
@@ -26,10 +41,18 @@ export function plan({events,attendance,start,end,now=Date.now(),terminalSn=null
  const outside=all.filter(e=>pending(e)&&!entryWindow.includes(e)&&!exitWindow.includes(e));if(outside.length)note('Fuera de ventanas',outside);
  function anchor(value,dir){const matches=all.filter(e=>processed(e)&&e.resolvedIsEntry===dir&&exact(e.punchTimeUtc,value));return matches.length===1&&matches[0].employeeAttendanceId===attendance?.id?matches[0]:null;}
  function choose(window,label){
-   const candidates=window.filter(pending).filter(e=>+e.punchTimeUtc<=now);
+   let candidates=window.filter(pending).filter(e=>+e.punchTimeUtc<=now);
    if(window.some(e=>!pending(e))){note('Eventos previos sin ancla confirmada: '+label,window);return null;}
    if(!candidates.length)return null;
-   if(!close(candidates[0],candidates.at(-1))||candidates.some(e=>e.terminalSn!==candidates[0].terminalSn)){note('Marcajes ambiguos de '+label,candidates);return null;}
+   // Keep the existing cross-terminal ambiguity protection for the full window.
+   if(candidates.some(e=>e.terminalSn!==candidates[0].terminalSn)){note('Marcajes ambiguos de '+label,candidates);return null;}
+   if(label==='entrada'){
+    const preferred=candidates.filter(e=>+e.punchTimeLocal<=start+POLICY.entryPreferredAfter*MIN);
+    // Keep the extended window as fallback for a late arrival. The full entry
+    // window still reaches duplicates(), which reports additional punches.
+    if(preferred.length)candidates=preferred;
+   }
+   if(!close(candidates[0],candidates.at(-1))){note('Marcajes ambiguos de '+label,candidates);return null;}
    if(!eligible(candidates[0])){note('Checador no coincide: '+label,candidates);return null;}
    return candidates[0];
  }
