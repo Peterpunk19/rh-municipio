@@ -222,13 +222,34 @@ async function main() {
   }
   const inputEmployees = limitedEmployees;
   const maps: Record<string, any> = await loadMaps();
+
+  // Diagnóstico de solo lectura: permite comparar el entorno con la prueba directa.
+  const databaseInfo = await prisma.$queryRaw`
+    SELECT DATABASE() AS databaseName,
+           @@hostname AS serverHost,
+           @@port AS serverPort
+  ` as Array<{ databaseName: string; serverHost: string; serverPort: number | bigint }>;
+  console.log('Base de datos:', databaseInfo.map(row => ({
+    ...row, serverPort: String(row.serverPort),
+  })));
+  console.log('Importador:', require.resolve('./seeds/employees.optimized'));
   if (mode === 'sync') {
-    const missing = inputEmployees.filter(e =>
-      (String(e.municipalityCode ?? '').trim() || String(e.municipalityDisplayName ?? '').trim()) &&
+    const unresolved = inputEmployees.filter(e =>
       seedEmployeesOptimized.resolveMunicipality(e, maps.municipalityMap) == null
     );
+    const missing = unresolved.filter(e =>
+      String(e.municipalityCode ?? '').trim() ||
+      String(e.municipalityDisplayName ?? '').trim()
+    );
+    console.log('Diagnóstico de municipios:', {
+      total: inputEmployees.length,
+      resolved: inputEmployees.length - unresolved.length,
+      unresolved: unresolved.length,
+      unresolvedWithSource: missing.length,
+      unresolvedWithoutSource: unresolved.length - missing.length,
+    });
     if (missing.length) {
-      console.warn(`Municipios sin coincidencia inequívoca de código y nombre: ${missing.length}`);
+      console.warn(`Municipios informados sin coincidencia inequívoca: ${missing.length}`);
       if (apply && args['allow-unresolved-municipalities'] !== true) throw new Error('Revisa los municipios del lote en el reporte de simulación antes de aplicar.');
     }
   }
@@ -245,12 +266,37 @@ async function main() {
     console.log('Verifica la vigencia del archivo de horarios y ubicaciones.');
   }
 
+  // Consultar el esquema real antes de autorizar domicilios con municipio NULL.
+  // PrismaClient se carga con require(), por lo que usamos una aserción de tipo.
+  const municipalityColumns = await prisma.$queryRaw`
+    SELECT IS_NULLABLE AS isNullable
+    FROM INFORMATION_SCHEMA.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'EmployeeAddress'
+      AND COLUMN_NAME = 'municipality_id'
+  ` as Array<{ isNullable: string }>;
+
+  const allowNullMunicipality =
+    municipalityColumns.length === 1 &&
+    municipalityColumns[0].isNullable === 'YES';
+
+  console.log('Municipio admite NULL:', allowNullMunicipality);
+
   console.log(`${apply ? 'APLICAR' : 'SIMULAR'} ${mode}: ${limitedEmployees.length} de ${employees.length} empleados`);
   const report = await seedEmployeesOptimized({
-    prisma, employees: inputEmployees, maps, jobSchedulesEmployees, scheduleMappings,
-    mode, apply, confirmIncidenceNumbers: args['confirm-incidence-numbers'] === true,
+    prisma,
+    employees: inputEmployees,
+    maps,
+    jobSchedulesEmployees,
+    scheduleMappings,
+    mode,
+    apply,
+    confirmIncidenceNumbers:
+      args['confirm-incidence-numbers'] === true,
     importSchedules,
-    allowUnresolvedMunicipalities: args['allow-unresolved-municipalities'] === true,
+    allowUnresolvedMunicipalities:
+      args['allow-unresolved-municipalities'] === true,
+    allowNullMunicipality,
     createdById,
   });
   if (partial) {

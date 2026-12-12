@@ -15,8 +15,26 @@ const timeToHourName = (time) => {
 };
 
 const direccionAliases = {
-  coordinacion_de_politica_fiscal: "coordinacion_general_de_politica_fiscal",
-  direccion_de_mercados: "direccion_de_mercados_y_panteones",
+  coordinacion_de_politica_fiscal:
+      "coordinacion_general_de_politica_fiscal",
+
+  direccion_de_mercados:
+      "direccion_de_mercados_y_panteones",
+
+  secretaria_de_seguridad_publica_de_tuxtla_gutierrez:
+      "secretaria_de_seguridad_publica_y_transito_municipal",
+
+  buro_municipal_de_turismo:
+      "buro_de_turismo_municipal",
+
+  direccion_de_seguridad_publica_municipal:
+      "direccion_de_seguridad_publica",
+
+  direccion_de_transito_municipal:
+      "direccion_de_transito",
+
+  direccion_de_mercados_panteones:
+      "direccion_de_mercados_y_panteones",
 };
 
 const professionAliases = {
