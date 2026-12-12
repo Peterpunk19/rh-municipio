@@ -35,6 +35,9 @@ const direccionAliases = {
 
   direccion_de_mercados_panteones:
       "direccion_de_mercados_y_panteones",
+
+  direccion_de_mercadospanteones:
+      "direccion_de_mercados_y_panteones",
 };
 
 const professionAliases = {
