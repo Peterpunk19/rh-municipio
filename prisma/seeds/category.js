@@ -1745,6 +1745,20 @@ const category = [
     display_name: "RESP.DE BASE OPERAT.PENSIONADO",
     active: true,
   },
+  // Catálogo complementario: migración de diciembre de 2026.
+  { id: 292, name: "honorarios", display_name: "HONORARIOS", active: true },
+  { id: 293, name: "tecnico_de_mantto_a", display_name: "TECNICO DE MANTTO. A", active: true },
+  { id: 294, name: "tecnico_de_mantto_b", display_name: "TECNICO DE MANTTO. B", active: true },
+  { id: 295, name: "oficial_especializado", display_name: "OFICIAL ESPECIALIZADO", active: true },
+  { id: 296, name: "oficial_especializado_a-1", display_name: "OFICIAL ESPECIALIZADO A-1", active: true },
+  { id: 297, name: "oficial_especializado_b-1", display_name: "OFICIAL ESPECIALIZADO B-1", active: true },
+  { id: 298, name: "oficial_especializado_e-1", display_name: "OFICIAL ESPECIALIZADO E-1", active: true },
+  { id: 299, name: "tecnico_administrativo_a-1", display_name: "TECNICO ADMINISTRATIVO A-1", active: true },
+  { id: 300, name: "tecnico_administrativo_d-1", display_name: "TECNICO ADMINISTRATIVO D-1", active: true },
+  { id: 301, name: "mando_operativo", display_name: "MANDO OPERATIVO", active: true },
+  { id: 302, name: "auxiliar_administrativo_c-1", display_name: "AUXILIAR ADMINISTRATIVO C-1", active: true },
+  { id: 303, name: "analista_b-l", display_name: "ANALISTA B-L", active: true },
+  { id: 304, name: "enfermera", display_name: "ENFERMERA", active: true },
 ];
 
 module.exports = category;

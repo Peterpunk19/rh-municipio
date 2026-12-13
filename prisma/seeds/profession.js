@@ -1836,6 +1836,27 @@ const profession = [
     display_name: "TECNICO EN SEGURIDAD PUBLICA Y PROTECCION CIUDADAN",
     name: "tecnico_en_seguridad_publica_y_proteccion_ciudadan",
   },
+  // Catálogo complementario: migración de diciembre de 2026.
+  { id: 588, name: "maestro_en_gestion_integral_de_riesgos_y_proteccio", display_name: "MAESTRO EN GESTION INTEGRAL DE RIESGOS Y PROTECCIO", active: true },
+  { id: 589, name: "ing_en_energia", display_name: "ING EN ENERGIA", active: true },
+  { id: 591, name: "lic._en_ginecologia_y_obstetricia", display_name: "LIC. EN GINECOLOGIA Y OBSTETRICIA", active: true },
+  { id: 594, name: "tecnico_en_atencion_medica_prehospitalaria", display_name: "TECNICO EN ATENCION MEDICA PREHOSPITALARIA", active: true },
+  { id: 595, name: "lic._en_cirujano_odontologo", display_name: "LIC. EN CIRUJANO ODONTOLOGO", active: true },
+  { id: 596, name: "lic._en_medicina_veterinaria_y_zootecnia", display_name: "LIC. EN MEDICINA VETERINARIA Y ZOOTECNIA", active: true },
+  { id: 597, name: "lic._en_urgencias_medicas_prehospitalaria", display_name: "LIC. EN URGENCIAS MEDICAS PREHOSPITALARIA", active: true },
+  { id: 598, name: "ing._en_animacion_y_efectos_visuales", display_name: "ING. EN ANIMACION Y EFECTOS VISUALES", active: true },
+  { id: 599, name: "ing._en_desarrollo_de_software_y_tecnologias_de_so", display_name: "ING. EN DESARROLLO DE SOFTWARE Y TECNOLOGIAS DE SO", active: true },
+  { id: 608, name: "maestria_en_gestion_gubernamental_y_politicas_publ", display_name: "MAESTRIA EN GESTION GUBERNAMENTAL Y POLITICAS PUBL", active: true },
+  { id: 609, name: "lic._ingenieria_en_sistemas_computacionales", display_name: "LIC. INGENIERIA EN SISTEMAS COMPUTACIONALES", active: true },
+  { id: 610, name: "lic._en_estrategia_y_transformacion_de_negocios", display_name: "LIC. EN ESTRATEGIA Y TRANSFORMACION DE NEGOCIOS", active: true },
+  { id: 611, name: "ing._en_tecnologias_de_manufactura", display_name: "ING. EN TECNOLOGIAS DE MANUFACTURA", active: true },
+  { id: 612, name: "lic._en_abogado_notario_y_actuario", display_name: "LIC. EN ABOGADO NOTARIO Y ACTUARIO", active: true },
+  { id: 614, name: "ing._petrolera", display_name: "ING. PETROLERA", active: true },
+  { id: 615, name: "lic._en_artes_escenicas_y_ciencias_contemporanea", display_name: "LIC. EN ARTES ESCENICAS Y CIENCIAS CONTEMPORANEA", active: true },
+  { id: 616, name: "lic._en_ingenieria_civil", display_name: "LIC. EN INGENIERIA CIVIL", active: true },
+  { id: 617, name: "tecnico_en_soporte_y_mantenimiento_de_equipo_de_co", display_name: "TECNICO EN SOPORTE Y MANTENIMIENTO DE EQUIPO DE CO", active: true },
+  { id: 618, name: "lic._en_derecho_burocratico", display_name: "LIC. EN DERECHO BUROCRATICO", active: true },
+  { id: 619, name: "construccion_urbana", display_name: "CONSTRUCCION URBANA", active: true },
 ];
 
 module.exports = profession;
