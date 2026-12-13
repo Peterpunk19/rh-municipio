@@ -504,10 +504,15 @@ function scheduleTarget(s,maps,mappings) {
   if (!att || att.name !== expectedAttendance[type]) throw new Error('TIPO_CHECADO_NO_VERIFICADO');
   const ranges=[];
   if (type !== 6) {
-    // No adivinar qué significa 00:00 ni crear horario fijo para intercalados.
-    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(checkin) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(checkout) || checkin==='00:00' || checkout==='00:00' || checkin===checkout) throw new Error('HORARIO_VACIO_O_INDEFINIDO');
-    if (jornada==='Martes a Sabado y Dias Festivos') throw new Error('MAPEO_JORNADA_MARTES_A_SABADO_REQUIERE_REVISION');
+    // RH confirma jornadas de 24 horas cuando entrada y salida son iguales.
+    // Medianoche es una hora válida; 00:00–00:00 sigue pendiente de confirmación.
+    const validTime = /^([01]\d|2[0-3]):[0-5]\d$/;
+    if (!validTime.test(checkin) || !validTime.test(checkout) || (checkin==='00:00' && checkout==='00:00')) throw new Error('HORARIO_VACIO_O_INDEFINIDO');
+    // Otros no identifica días laborales ni rotación: no inventar una jornada.
+    if (jornada==='Otros') throw new Error('JORNADA_OTROS_REQUIERE_DIAS');
     const mapped=mappings[jornada], start=activeRecord(maps.hourMap,timeToHourName(checkin)), end=activeRecord(maps.hourMap,timeToHourName(checkout));
+    // Evitar que un despliegue parcial use el mapeo anterior (jueves a domingo).
+    if (jornada==='Martes a Sabado y Dias Festivos' && (!Array.isArray(mapped) || mapped.length!==2 || !mapped.some(r=>r.start_day==='tuesday' && r.end_day==='saturday') || !mapped.some(r=>r.start_day==='holidays' && r.end_day==='holidays'))) throw new Error('MAPEO_JORNADA_MARTES_A_SABADO_REQUIERE_REVISION');
     if (!Array.isArray(mapped) || !mapped.length || !start || !end) throw new Error('JORNADA_O_HORA_NO_ENCONTRADA');
     for (const r of mapped) {
       const sd=activeRecord(maps.dayMap,String(r.start_day)), ed=activeRecord(maps.dayMap,String(r.end_day));
