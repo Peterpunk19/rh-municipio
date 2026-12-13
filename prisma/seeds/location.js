@@ -202,6 +202,9 @@ const locations = [
   { id: 121, name: "vp_hospital_torre_medica", display_name: "VP HOSPITAL - TORRE MEDICA" },
   { id: 122, name: "zona_de_tolerancia", display_name: "ZONA DE TOLERANCIA" },
   { id: 123, name: "parque_tuchtlan", display_name: "PARQUE TUCHTLAN" },
+  { id: 124, name: "base_las_torres", display_name: "BASE LAS TORRES" },
+  { id: 125, name: "prevencion_del_delito", display_name: "PREVENCION DEL DELITO" },
+  { id: 126, name: "sindetuch", display_name: "SINDETUCH" },
 ];
 
 module.exports = locations;

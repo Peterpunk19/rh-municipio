@@ -51,8 +51,8 @@ const scheduleMappings = {
   ],
   "Martes a Sabado y Dias Festivos": [
     {
-      start_day: "thursday",
-      end_day: "sunday",
+      start_day: "tuesday",
+      end_day: "saturday",
     },
     {
       start_day: "holidays",

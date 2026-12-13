@@ -119,7 +119,15 @@ export async function normalizeZlinkEvents(tx,{companyId,eventIds,terminalSn=nul
   for(const schedule of schedules){
    const start=+shiftBase+clock(schedule.start_hour.display_name);
    let end=+shiftBase+clock(schedule.end_hour.display_name);
-   check(end!==start,'Horario de duración indeterminada');
+   // Igualdad no es un horario vacío: RH confirmó jornadas de 24 horas.
+   // No automatizar su entrada/salida hasta disponer de la rotación y validar
+   // el contrato con el validador compartido (ventanas consecutivas superpuestas).
+   if(end===start){
+    const reason=clock(schedule.start_hour.display_name)===0
+      ? 'Horario 00:00–00:00 sin confirmar'
+      : 'Jornada de 24 horas: procesamiento automático pendiente de validar rotación';
+    return {status:'REVIEW',entry:null,exit:null,duplicates:[],review:[{reason,ids:rows.filter(pending).map(e=>String(e.id))}],employee,attendance:null,scheduleId:0,journeyDate:date};
+   }
    if(end<start)end+=DAY;
    shifts.push({schedule,base:shiftBase,start,end,from:start-POLICY.entryBefore*MIN,to:end+POLICY.exitAfter*MIN,unique:schedules.length===1});
   }
