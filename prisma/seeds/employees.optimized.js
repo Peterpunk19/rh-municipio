@@ -87,6 +87,15 @@ const normalizeCategoryName = (displayName) => {
       .replace(/^_+|_+$/g, "");
 };
 
+// Equivalencias de categorías verificadas contra el catálogo existente.
+// La condición de pensionado se conserva en EmployeeType, no en el alias.
+const categoryAliases = new Map([
+  [normalizeCategoryName("POLICA PENSIONADO"), "policia"],
+  [normalizeCategoryName("POLICA TERCERO PENSIONADO"), "policia_tercero"],
+  [normalizeCategoryName('JEFE DE DEPTO "E" PENSIONADO'), "jefe_de_departamento_e"],
+  [normalizeCategoryName("MAESTRO OBRA A PENS."), "maestro_de_obra_a"],
+]);
+
 // employee.json: numberEmployee = NUM_EMP; newNumberEmployee = NUM_EMP_NUEVO.
 // payrollNumberEmployee es un alias explícito para el segundo campo.
 // Por defecto no escribe en la BD.
@@ -206,10 +215,11 @@ const withoutUnion = v => /^S\s*\/\s*S$/i.test(clean(v));
 function mapped(e, maps) {
   const dir = normalizeName(e.direccionDisplayName);
   const prof = number(e.professionCode);
+  const category = normalizeCategoryName(e.categoryDisplayName);
   return {
     direccionId: catalog(maps.direccionMap, direccionAliases[dir] ?? dir),
     professionId: catalog(maps.professionMap, professionAliases[prof] ?? prof),
-    categoryId: catalog(maps.categoriesMap, normalizeCategoryName(e.categoryDisplayName)),
+    categoryId: catalog(maps.categoriesMap, categoryAliases.get(category) ?? category),
     employeeTypeId: catalog(maps.employeeTypesMap, normalizeName(e.employeeTypeDisplayName)),
     unionId: withoutUnion(e.tradeUnionDisplayName) ? null : catalog(maps.tradeUnionMap, normalizeName(e.tradeUnionDisplayName)),
     municipalityId: resolveMunicipality(e, maps.municipalityMap)
@@ -294,15 +304,43 @@ module.exports = async function seedEmployeesOptimized({
   const warn = (e,reason) => report.warnings.push({numberEmployee:e.numberEmployee, reason});
   const plans = [], matched = new Set();
   const scheduleN = group(jobSchedulesEmployees, s => number(s.numberEmployee));
-  const scheduleFields = ['locationsToCreate','attendanceTypesToCreate','schedulesToCreate','scheduleConflicts','scheduleUnchanged','schedulesApplied'];
+  const scheduleFields = ['locationsToCreate','attendanceTypesToCreate','schedulesToCreate','scheduleConflicts','schedulesNotRequired','scheduleUnchanged','schedulesApplied'];
   if (importSchedules) for (const k of scheduleFields) report[k] = [];
-  async function planSchedule(e, old) {
+  async function planSchedule(e, old, currentHiring = null) {
     if (!importSchedules) return null;
     const conflict = reason => { report.scheduleConflicts.push({numberEmployee:e.numberEmployee,reason}); return null; };
     const source = e.numberEmployee;
     const ss = scheduleN.get(source) ?? [];
-    if (ss.length !== 1) return conflict('HORARIO_AUSENTE_O_DUPLICADO');
     try {
+      if (ss.length === 0) {
+        if (normalizeName(e.employeeTypeDisplayName) !== 'pensionado') {
+          return conflict('HORARIO_AUSENTE');
+        }
+        // Clasificación de la ausencia de horario según el contrato de origen.
+        // No crear ni desactivar relaciones de asistencia para este caso.
+        if (old) {
+          const pensionadoId = catalog(maps.employeeTypesMap, 'pensionado');
+          if (pensionadoId == null || currentHiring?.employee_type_id !== pensionadoId) {
+            return conflict('PENSIONADO_CON_CONTRATACION_DISTINTA_O_AMBIGUA');
+          }
+          const where = {employee_id:old.id, active:true};
+          const [attendance, schedules] = await Promise.all([
+            prisma.employeeAttendanceType.findMany({where}),
+            prisma.jobScheduleEmployee.findMany({where}),
+          ]);
+          if (attendance.length || schedules.length) {
+            return conflict('PENSIONADO_CON_ASISTENCIA_ACTIVA_REVISAR');
+          }
+        }
+        report.schedulesNotRequired.push({
+          numberEmployee:e.numberEmployee,
+          payrollNumberEmployee:e.payrollNumberEmployee,
+          employeeTypeDisplayName:e.employeeTypeDisplayName,
+          reason:'NO_REQUIERE_HORARIO',
+        });
+        return null;
+      }
+      if (ss.length > 1) return conflict('HORARIO_DUPLICADO');
       const desired = scheduleTarget(ss[0],maps,scheduleMappings);
       const delta = await scheduleDelta(prisma,old?.id,desired);
       const entry = {numberEmployee:e.numberEmployee,sourceNumber:source,location:desired.locationDisplayName,jornada:desired.jornada,checkin:desired.checkin,checkout:desired.checkout,sourceDate:desired.sourceDate};
@@ -375,7 +413,7 @@ module.exports = async function seedEmployeesOptimized({
         if (e.hiringDate && !same(old.antiguedad_start_date,date(e.hiringDate))) issues.push('ANTIGUEDAD');
         if ((e.addressLine1 || e.postalCode) && !addresses.some(a=>Object.entries(ad).every(([k,v])=>same(a[k],v)))) issues.push('DOMICILIO');
         if (issues.length) report.laborReview.push({numberEmployee:e.numberEmployee,fields:issues});
-        const schedule = await planSchedule(e,old);
+        const schedule = await planSchedule(e,old,current);
         const hasSchedule = schedule && (schedule.delta.location || schedule.delta.attendance || schedule.delta.ranges.length);
         if (Object.keys(changes).length) { report.update.push({numberEmployee:e.numberEmployee,fields:Object.keys(changes)}); plans.push({type:'update',old,e,changes,schedule}); }
         else if (hasSchedule) plans.push({type:'schedule',old,e,changes:{},schedule});
